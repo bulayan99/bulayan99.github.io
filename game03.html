@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>测测你的 16 型人格</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; }
+  body {
+    font-family:-apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background:#faf4e8; color:#33302a;
+  }
+  .app {
+    height:100dvh; max-width:480px; margin:0 auto;
+    padding: calc(12px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom)) 16px;
+    display:flex; flex-direction:column; position:relative;
+    background:
+      radial-gradient(420px 260px at 85% -40px, rgba(255,205,120,.35), transparent 70%),
+      radial-gradient(380px 240px at -60px 30%, rgba(168,199,250,.28), transparent 70%),
+      #faf4e8;
+  }
+  .screen { display:none; flex:1; flex-direction:column; min-height:0; overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; }
+  .screen.show { display:flex; }
+
+  /* ---------- 开始页 ---------- */
+  .hero { text-align:center; padding-top:34px; }
+  .hero .kicker {
+    display:inline-block; font-size:12px; letter-spacing:3px; color:#a08c5a;
+    border:1px solid #e5d5ae; background:#fffdf6; border-radius:99px; padding:5px 14px;
+  }
+  .hero h1 { font-size:33px; font-weight:900; letter-spacing:1px; line-height:1.3; margin-top:16px; color:#2e2a23; }
+  .hero h1 em { font-style:normal; color:#e07840; }
+  .hero p { margin-top:12px; font-size:14.5px; color:#7a7263; line-height:1.7; padding:0 12px; }
+  .type-chips { display:flex; flex-wrap:wrap; justify-content:center; gap:7px; margin-top:22px; padding:0 6px; }
+  .type-chips span {
+    font-size:12px; font-weight:700; padding:5px 10px; border-radius:99px; background:#fff;
+    border:1px solid #eee0c6; color:#8a7c60;
+  }
+  .type-chips span.c-nt { color:#7b5ea7; border-color:#ddd0f2; }
+  .type-chips span.c-nf { color:#4e9a6f; border-color:#cdeeda; }
+  .type-chips span.c-sj { color:#4a7fb5; border-color:#d2e3f5; }
+  .type-chips span.c-sp { color:#b57f22; border-color:#f5e3ba; }
+  .big-btn {
+    display:block; width:100%; margin-top:30px; padding:17px 0; border:none; border-radius:18px;
+    background:linear-gradient(135deg,#f0924f,#e07840); color:#fff; font-size:18px; font-weight:800;
+    letter-spacing:2px; cursor:pointer; box-shadow:0 10px 24px rgba(224,120,64,.35);
+  }
+  .big-btn:active { transform:scale(.98); }
+  .ghost-btn {
+    display:block; width:100%; margin-top:12px; padding:14px 0; border-radius:18px; cursor:pointer;
+    background:#fff; border:1.5px solid #eadfc6; color:#6d6350; font-size:15px; font-weight:700;
+  }
+  .ghost-btn:active { transform:scale(.98); }
+  .last-result {
+    margin-top:18px; background:#fffdf6; border:1.5px dashed #e5d5ae; border-radius:16px;
+    padding:13px 16px; font-size:14px; color:#7a7263; text-align:center; line-height:1.6;
+  }
+  .last-result b { color:#e07840; font-size:16px; }
+  .rule-line { margin-top:auto; padding-top:22px; font-size:12px; color:#b3a888; text-align:center; line-height:1.7; }
+
+  /* ---------- 答题页 ---------- */
+  .quiz-top { display:flex; align-items:center; gap:12px; padding-top:6px; }
+  .back-btn {
+    flex:0 0 auto; border:1.5px solid #eadfc6; background:#fff; color:#6d6350;
+    font-size:13px; font-weight:700; border-radius:99px; padding:7px 13px; cursor:pointer;
+  }
+  .back-btn:disabled { opacity:.35; cursor:default; }
+  .q-count { font-size:14px; color:#8a7c60; font-weight:700; white-space:nowrap; }
+  .q-count b { color:#e07840; font-size:17px; }
+  .progress { flex:1; height:8px; border-radius:99px; background:#efe4cb; overflow:hidden; }
+  .progress i { display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#f5b26b,#e07840); transition:width .35s ease; }
+  .q-card {
+    margin-top:26px; background:#fff; border-radius:22px; padding:26px 22px 24px;
+    box-shadow:0 8px 28px rgba(160,130,70,.10); border:1px solid #f3e9d2;
+  }
+  .q-dim { font-size:11.5px; letter-spacing:2px; color:#c2b28c; font-weight:700; }
+  .q-text { font-size:19.5px; font-weight:800; line-height:1.55; color:#2e2a23; margin-top:10px; }
+  .opts { margin-top:20px; display:flex; flex-direction:column; gap:12px; }
+  .opt {
+    text-align:left; border:2px solid #f0e5cb; background:#fffdf8; border-radius:16px;
+    padding:16px 18px; font-size:15.5px; line-height:1.55; color:#454034; cursor:pointer;
+    display:flex; gap:12px; align-items:flex-start; transition:border-color .15s, background .15s;
+    font-family:inherit; width:100%;
+  }
+  .opt .tag {
+    flex:0 0 auto; width:24px; height:24px; border-radius:8px; background:#f5ecd7; color:#a08c5a;
+    font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center; margin-top:1px;
+  }
+  .opt.picked { border-color:#e07840; background:#fdf0e4; }
+  .opt.picked .tag { background:#e07840; color:#fff; }
+  .quiz-hint { margin-top:18px; text-align:center; font-size:12.5px; color:#bdb096; }
+
+  /* ---------- 结果页 ---------- */
+  .result-card {
+    margin-top:14px; background:#fff; border-radius:24px; padding:28px 22px 24px;
+    box-shadow:0 10px 32px rgba(160,130,70,.12); border:1px solid #f3e9d2; text-align:center;
+    position:relative; overflow:hidden;
+  }
+  .result-card::before { content:""; position:absolute; top:0; left:0; right:0; height:6px; background:var(--gc,#e07840); }
+  .r-group { font-size:12px; letter-spacing:3px; font-weight:800; color:var(--gc,#e07840); }
+  .r-code { font-size:52px; font-weight:900; letter-spacing:4px; color:#2e2a23; margin-top:8px; line-height:1.1; }
+  .r-nick { font-size:19px; font-weight:800; color:var(--gc,#e07840); margin-top:4px; }
+  .r-line { font-size:15px; color:#6d6350; line-height:1.65; margin-top:12px; padding:0 4px; }
+  .r-rare { margin-top:12px; font-size:12.5px; color:#a5946e; }
+  .r-rare b { color:var(--gc,#e07840); }
+  .bars { margin-top:20px; text-align:left; }
+  .bar-row { display:flex; align-items:center; gap:9px; margin-top:11px; }
+  .bar-row .bl, .bar-row .br { width:17px; font-size:14px; font-weight:900; color:#c9bb9c; text-align:center; }
+  .bar-row .bl.win, .bar-row .br.win { color:var(--gc,#e07840); }
+  .bar-track { flex:1; height:10px; border-radius:99px; background:#f3ead6; position:relative; overflow:hidden; }
+  .bar-fill { position:absolute; top:0; bottom:0; border-radius:99px; background:var(--gc,#e07840); }
+  .bar-fill.from-left { left:0; }
+  .bar-fill.from-right { right:0; }
+  .bar-pct { width:56px; font-size:12.5px; font-weight:800; color:#6d6350; white-space:nowrap; }
+  .sec-title { margin-top:24px; font-size:13px; letter-spacing:2px; font-weight:800; color:#a08c5a; text-align:left; }
+  .traits { margin-top:10px; text-align:left; display:flex; flex-direction:column; gap:9px; }
+  .traits li {
+    list-style:none; background:#fffdf8; border:1px solid #f3e9d2; border-radius:14px;
+    padding:11px 14px; font-size:14px; line-height:1.6; color:#454034; display:flex; gap:9px;
+  }
+  .traits li i { font-style:normal; flex:0 0 auto; }
+  .traits li.blind { background:#fdf3ec; border-color:#f5ddcb; }
+  .celebs { margin-top:10px; text-align:left; font-size:14px; color:#454034; line-height:1.7;
+    background:#fffdf8; border:1px solid #f3e9d2; border-radius:14px; padding:11px 14px; }
+  .share-box {
+    margin-top:20px; background:#fdf6e9; border:1.5px dashed #e8d5a8; border-radius:16px;
+    padding:14px 15px; font-size:13.5px; line-height:1.7; color:#7a6a45; text-align:left; word-break:break-all;
+  }
+  .row-btns { display:flex; gap:10px; margin-top:16px; }
+  .row-btns .big-btn, .row-btns .ghost-btn { margin-top:0; flex:1; }
+  .disclaimer { margin-top:16px; font-size:11.5px; color:#c0b28e; text-align:center; line-height:1.6; }
+
+  /* ---------- 图鉴页 ---------- */
+  .atlas-head { padding-top:8px; }
+  .atlas-head h2 { font-size:22px; font-weight:900; color:#2e2a23; }
+  .atlas-head p { font-size:13px; color:#8a7c60; margin-top:5px; line-height:1.6; }
+  .atlas-grid { display:grid; grid-template-columns:1fr 1fr; gap:11px; margin-top:18px; }
+  .atlas-cell {
+    border-radius:18px; padding:16px 15px; cursor:pointer; background:#fff; text-align:left;
+    border:1.5px solid #f3e9d2; border-top:5px solid var(--gc,#ccc); font-family:inherit; width:100%;
+  }
+  .atlas-cell:active { transform:scale(.98); }
+  .atlas-cell .ac-code { font-size:21px; font-weight:900; letter-spacing:1.5px; color:#2e2a23; }
+  .atlas-cell .ac-nick { font-size:13.5px; font-weight:800; color:var(--gc,#888); margin-top:2px; }
+  .atlas-cell .ac-line { font-size:12px; color:#978a6e; line-height:1.55; margin-top:7px; }
+  .atlas-cell .ac-mine { display:inline-block; margin-top:8px; font-size:11px; font-weight:800; color:#fff;
+    background:var(--gc,#e07840); border-radius:99px; padding:2.5px 9px; }
+
+  @media (max-height:680px) {
+    .hero { padding-top:16px; }
+    .hero h1 { font-size:28px; }
+    .q-card { margin-top:16px; padding:20px 18px 18px; }
+    .q-text { font-size:18px; }
+    .r-code { font-size:44px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- 开始页 -->
+  <section class="screen show" id="startScreen">
+    <div class="hero">
+      <span class="kicker">16 型人格 · 趣味测试</span>
+      <h1>测测你的<br><em>16 型人格</em></h1>
+      <p>28 道生活情境题，没有对错，全凭第一直觉。<br>测测你是哪一型——结果准得有点吓人。</p>
+      <div class="type-chips">
+        <span class="c-nt">INTJ 建筑师</span><span class="c-nf">INFP 调停者</span>
+        <span class="c-sj">ISFJ 守卫者</span><span class="c-sp">ESFP 表演者</span>
+        <span class="c-nt">ENTP 辩论家</span><span class="c-nf">ENFP 竞选者</span>
+        <span class="c-sj">ESTJ 总经理</span><span class="c-sp">ISTP 鉴赏家</span>
+      </div>
+    </div>
+    <button class="big-btn" id="startBtn">开始测试 →</button>
+    <div class="last-result" id="lastResult" style="display:none;"></div>
+    <button class="ghost-btn" id="atlasBtn1">先逛逛 16 型图鉴</button>
+    <div class="rule-line">约 2 分钟 · 28 题 · 选最像你的那一个<br>娱乐测试，非专业心理测评</div>
+  </section>
+
+  <!-- 答题页 -->
+  <section class="screen" id="quizScreen">
+    <div class="quiz-top">
+      <button class="back-btn" id="backBtn">← 上一题</button>
+      <div class="progress"><i id="progFill" style="width:0%"></i></div>
+      <div class="q-count">第 <b id="qNow">1</b>/28 题</div>
+    </div>
+    <div class="q-card">
+      <div class="q-dim">凭第一直觉选 · 没有标准答案</div>
+      <div class="q-text" id="qText"></div>
+      <div class="opts">
+        <button class="opt" id="optA"><span class="tag">A</span><span id="optAText"></span></button>
+        <button class="opt" id="optB"><span class="tag">B</span><span id="optBText"></span></button>
+      </div>
+    </div>
+    <div class="quiz-hint">选完自动跳下一题，上一题可以反悔</div>
+  </section>
+
+  <!-- 结果页 -->
+  <section class="screen" id="resultScreen">
+    <div class="result-card" id="resultCard">
+      <div class="r-group" id="rGroup"></div>
+      <div class="r-code" id="rCode"></div>
+      <div class="r-nick" id="rNick"></div>
+      <div class="r-line" id="rLine"></div>
+      <div class="r-rare" id="rRare"></div>
+      <div class="bars" id="rBars"></div>
+      <div class="sec-title">✦ 说的就是你</div>
+      <ul class="traits" id="rTraits"></ul>
+      <div class="sec-title">✦ 和你同型的人</div>
+      <div class="celebs" id="rCelebs"></div>
+    </div>
+    <div class="share-box" id="shareText"></div>
+    <div class="row-btns">
+      <button class="ghost-btn" id="copyBtn">复制文案</button>
+      <button class="ghost-btn" id="atlasBtn2">看看其他 15 型</button>
+    </div>
+    <button class="big-btn" id="againBtn">再测一次</button>
+    <div class="disclaimer">本测试为娱乐性质，非专业心理测评，结果仅供参考和好玩。<br>稀有度为网传占比，仅供娱乐。</div>
+  </section>
+
+  <!-- 图鉴页 -->
+  <section class="screen" id="atlasScreen">
+    <div class="atlas-head">
+      <button class="back-btn" id="atlasBackBtn">← 返回</button>
+      <h2 style="margin-top:14px;">16 型图鉴</h2>
+      <p>四种颜色，四个家族。点开任意一型，看看他们都是什么样的人。</p>
+    </div>
+    <div class="atlas-grid" id="atlasGrid"></div>
+    <div class="rule-line">紫色 分析师 · 绿色 外交家 · 蓝色 守护者 · 黄色 探险家</div>
+  </section>
+
+  <!-- 图鉴详情页 -->
+  <section class="screen" id="typeScreen">
+    <div style="padding-top:6px;"><button class="back-btn" id="typeBackBtn">← 返回图鉴</button></div>
+    <div class="result-card" id="typeCard">
+      <div class="r-group" id="tGroup"></div>
+      <div class="r-code" id="tCode"></div>
+      <div class="r-nick" id="tNick"></div>
+      <div class="r-line" id="tLine"></div>
+      <div class="r-rare" id="tRare"></div>
+      <div class="sec-title">✦ 说的就是 TA</div>
+      <ul class="traits" id="tTraits"></ul>
+      <div class="sec-title">✦ 和 TA 同型的人</div>
+      <div class="celebs" id="tCelebs"></div>
+    </div>
+    <button class="big-btn" id="typeTestBtn">测测我自己 →</button>
+  </section>
+
+</div>
+<script>
+"use strict";
+/* ============================================================
+   《测测你的 16 型人格》—— 28 题，每题给维度一端 +1 分
+   维度：EI（外向/内向） SN（实感/直觉） TF（理性/感性） JP（计划/随性）
+   计分：answers[] 存每题所选字母，结算时统一统计，改答天然回退正确。
+   胜负：每维度 7 题，两端票数和为 7，必有一方 ≥4，不会平局；
+   仍写死防御性平局规则：若将来改成偶数题，平局时取 I / N / F / P 一侧。
+   百分比 = 胜方票数 / 7 取整（4→57% 5→71% 6→86% 7→100%）。
+   ============================================================ */
+var QUESTIONS = [
+  /* —— 第 1 轮 —— */
+  { dim:"EI", q:"周五晚上没课，宿舍群里有人喊去吃火锅，你的第一反应是？",
+    a:{ t:"走走走！换鞋下楼，热闹才是正经事", s:"E" }, b:{ t:"有点想去……但躺床上刷手机好像更香", s:"I" } },
+  { dim:"SN", q:"老师布置了一个开放式大作业，你的思路通常是？",
+    a:{ t:"先找学长学姐的成品参考，照着靠谱的路子走", s:"S" }, b:{ t:"脑子里已经冒出三个野路子，想试个不一样的", s:"N" } },
+  { dim:"TF", q:"朋友哭着跟你吐槽被对象冷落，你一般会先？",
+    a:{ t:"先陪她骂两句，情绪到位了再说", s:"F" }, b:{ t:"帮她捋一捋：到底是谁的问题、接下来怎么办", s:"T" } },
+  { dim:"JP", q:"国庆想去旅行，你的准备风格更像哪种？",
+    a:{ t:"攻略做到小时级，车票酒店提前半个月订好", s:"J" }, b:{ t:"先订个大交通，到了当地再看心情", s:"P" } },
+  /* —— 第 2 轮 —— */
+  { dim:"SN", q:"看一部新剧时，你更容易被什么劝退？",
+    a:{ t:"剧情不合逻辑、细节经不起推敲", s:"S" }, b:{ t:"设定没新意，猜得到开头也猜得到结尾", s:"N" } },
+  { dim:"EI", q:"在社团招新摊位站了一天，晚上回到宿舍你通常？",
+    a:{ t:"还挺兴奋，跟室友复盘今天遇到的有趣的人", s:"E" }, b:{ t:"电量耗尽，只想戴上耳机谁也别理我", s:"I" } },
+  { dim:"JP", q:"你的手机桌面和相册画风更接近？",
+    a:{ t:"App 分好文件夹，相册按时间地点整整齐齐", s:"J" }, b:{ t:"图标随缘排，相册全是截图和表情包，得翻半天", s:"P" } },
+  { dim:"TF", q:"小组作业有人划水拖到最后，你会？",
+    a:{ t:"直接在群里点名，规矩先讲清楚", s:"T" }, b:{ t:"先私聊问问是不是有难处，别把场面弄太僵", s:"F" } },
+  /* —— 第 3 轮 —— */
+  { dim:"TF", q:"做选择时，你更信哪一个？",
+    a:{ t:"列个利弊清单，哪个划算选哪个", s:"T" }, b:{ t:"说不上来，但心里有个声音觉得就该选它", s:"F" } },
+  { dim:"JP", q:"考试周来临，你的复习节奏是？",
+    a:{ t:"第一天就列好计划表，按科目排到考前一晚", s:"J" }, b:{ t:"前几天随缘翻翻，最后两天爆发小宇宙", s:"P" } },
+  { dim:"EI", q:"课堂上老师突然说「找个同学分享一下想法」，你？",
+    a:{ t:"手已经举起来一半了，正好我有个观点", s:"E" }, b:{ t:"默默低头，内心祈祷别点到我", s:"I" } },
+  { dim:"SN", q:"朋友给你安利一个新爱好，你最先好奇的是？",
+    a:{ t:"具体怎么玩、花多少钱、多久能上手", s:"S" }, b:{ t:"它背后那套世界观和玩法可能性", s:"N" } },
+  /* —— 第 4 轮 —— */
+  { dim:"JP", q:"deadline 是明晚 12 点的论文，你现在的状态更像？",
+    a:{ t:"已经写完大半了，今晚润色一下就能交", s:"J" }, b:{ t:"大纲在脑子里，今晚开写，灵感夜里才来", s:"P" } },
+  { dim:"EI", q:"你的微信聊天风格更像哪种？",
+    a:{ t:"群聊气氛组组长，表情包和话题不断", s:"E" }, b:{ t:"私聊一对一深聊，群聊常年潜水", s:"I" } },
+  { dim:"TF", q:"刷到一条很戳你的视频，你转发时通常配什么文？",
+    a:{ t:"很少转发，感动归感动，放心里就行", s:"T" }, b:{ t:"「这说的就是我」或者「看哭了」，情绪藏不住", s:"F" } },
+  { dim:"SN", q:"如果让你选一种超能力，你更想要？",
+    a:{ t:"过目不忘，所有细节都记得清清楚楚", s:"S" }, b:{ t:"预知未来三天，提前知道会发生什么", s:"N" } },
+  /* —— 第 5 轮 —— */
+  { dim:"EI", q:"生日这天，你更想要哪种过法？",
+    a:{ t:"组个大局，朋友们都来，热热闹闹切蛋糕", s:"E" }, b:{ t:"和最亲近的两三个人吃顿饭，安安静静就好", s:"I" } },
+  { dim:"TF", q:"室友因为小事跟你闹别扭，冷战两天了，你会？",
+    a:{ t:"找个机会把事说开，谁对谁错摊开讲", s:"T" }, b:{ t:"先递杯奶茶过去，台阶给了气氛自然就缓了", s:"F" } },
+  { dim:"SN", q:"听人讲一件事，你更容易注意到？",
+    a:{ t:"时间、地点、谁说了什么，细节对不对得上", s:"S" }, b:{ t:"他说这话背后的意思，和没说出口的部分", s:"N" } },
+  { dim:"JP", q:"购物车里的东西，你通常怎么处理？",
+    a:{ t:"想好了就下单，不喜欢囤着一堆待决定的东西", s:"J" }, b:{ t:"先加购放着，等哪天有活动或者心血来潮再说", s:"P" } },
+  /* —— 第 6 轮 —— */
+  { dim:"SN", q:"选选修课时，你更倾向于？",
+    a:{ t:"给分好、实用、能学到真本事的课", s:"S" }, b:{ t:"听起来有意思、能打开新世界大门的课", s:"N" } },
+  { dim:"JP", q:"早上睁眼发现今天没课，你的安排是？",
+    a:{ t:"还是会列个小清单，健身、学习、囤的剧都安排上", s:"J" }, b:{ t:"没安排！醒了再说，随机应变才是假期的灵魂", s:"P" } },
+  { dim:"EI", q:"在 KTV 里你通常是？",
+    a:{ t:"麦霸本霸，从开场唱到散场", s:"E" }, b:{ t:"气氛组兼听众，偶尔被起哄才唱一首拿手的", s:"I" } },
+  { dim:"TF", q:"朋友问你「我这件衣服好看吗」，其实有点普通，你会？",
+    a:{ t:"实话实说，顺便帮他挑件更适合的", s:"T" }, b:{ t:"先夸个优点，再委婉提一句小建议", s:"F" } },
+  /* —— 第 7 轮 —— */
+  { dim:"TF", q:"团队拿了奖要发言，你觉得功劳最该归于？",
+    a:{ t:"谁贡献大谁拿大头，按成果说话最公平", s:"T" }, b:{ t:"是大家一起拼出来的，每个人都值得被感谢", s:"F" } },
+  { dim:"SN", q:"你对「第六感」的态度更接近？",
+    a:{ t:"不太信，没证据的事先放一放", s:"S" }, b:{ t:"信过好多次，它救过我不止一次", s:"N" } },
+  { dim:"JP", q:"出门前你的包/口袋通常是？",
+    a:{ t:"纸巾、耳机、充电宝各就各位，出门不慌", s:"J" }, b:{ t:"抓起手机钥匙就走，缺什么路上再买", s:"P" } },
+  { dim:"EI", q:"认识新朋友的场合，你通常是？",
+    a:{ t:"主动开话题，很快能跟一圈人混熟", s:"E" }, b:{ t:"先观察一会儿，跟聊得来的那一两个慢慢深交", s:"I" } }
+];
+
+/* 16 型资料：group NT 分析师(紫) / NF 外交家(绿) / SJ 守护者(蓝) / SP 探险家(黄)
+   rare = 网传人口占比（%），仅供娱乐；celebs = 通行流传的同型说法，非官方认定 */
+var TYPES = {
+  INTJ:{ g:"NT", gn:"分析师", nick:"建筑师", rare:2.1,
+    line:"脑内自带沙盘推演，别人还在热身，你已经想好了第三步。",
+    traits:["目标感极强，一旦认定方向，执行力像开了倍速","独立思考成瘾，越是「大家都这么说」越想验证一下","社交电量珍贵，只留给真正聊得来的人"],
+    blind:"容易对低效和糊涂账失去耐心，语气比本意更冲。",
+    celebs:"牛顿、扎克伯格、马斯克" },
+  INTP:{ g:"NT", gn:"分析师", nick:"逻辑学家", rare:3.3,
+    line:"好奇心没有上限，万物皆可拆开看看里面是怎么转的。",
+    traits:["脑子里永远开着十几个标签页，兴趣跨度惊人","较真于概念和逻辑，含糊其辞会让你浑身难受","不是不合群，只是觉得大多数闲聊信息量太低"],
+    blind:"想法一箩筐，落地常常差最后一脚，三分钟热度预警。",
+    celebs:"爱因斯坦、比尔·盖茨、图灵" },
+  ENTJ:{ g:"NT", gn:"分析师", nick:"指挥官", rare:1.8,
+    line:"天生的组织者，混乱的场面交到你手里，很快就有了秩序。",
+    traits:["决策快、目标清，天生就想把事情做成","不怕冲突，对事不对人，效率就是你的信仰","野心写在脸上，也真的愿意为它拼"],
+    blind:"推进太猛时容易忽略队友的情绪，强势感拉满。",
+    celebs:"拿破仑、乔布斯、撒切尔" },
+  ENTP:{ g:"NT", gn:"分析师", nick:"辩论家", rare:3.2,
+    line:"点子永动机，抬杠不是目的，想明白才是。",
+    traits:["反应极快，越是难题越兴奋，专爱走没人走过的路","聊天像打乒乓，你来我往才过瘾","规则在你眼里是默认值，不是不可改的铁律"],
+    blind:"新鲜劲儿来得快去得也快，烂尾工程小能手。",
+    celebs:"爱迪生、马克·吐温、苏格拉底" },
+  INFJ:{ g:"NF", gn:"外交家", nick:"提倡者", rare:1.5,
+    line:"安静温和的外表下，藏着一颗想让世界变好一点的心。",
+    traits:["洞察人心是被动技能，谁的情绪不对你第一个发现","认定的人和事，会安安静静地守护很久","理想主义不是说说而已，你是真的会去做"],
+    blind:"容易把别人的情绪背在自己身上，累了也不说。",
+    celebs:"柏拉图、特蕾莎修女、马丁·路德·金" },
+  INFP:{ g:"NF", gn:"外交家", nick:"调停者", rare:4.4,
+    line:"内心住着一整个宇宙，温柔是表象，倔强是底色。",
+    traits:["共情力拉满，朋友都爱把心事说给你听","有自己的精神世界，外界的热闹替代不了","对在意的事极度真诚，敷衍会让你生理不适"],
+    blind:"想太多做太少，情绪内耗是日常功课。",
+    celebs:"莎士比亚、村上春树、梵高" },
+  ENFJ:{ g:"NF", gn:"外交家", nick:"主人公", rare:2.5,
+    line:"天生的气氛发动机，谁在你身边都会被照顾得妥妥的。",
+    traits:["热心肠本肠，朋友的事比自己的事还上心","感染力极强，你振臂一呼真的有人响应","看人很准，总能发现别人身上的闪光点"],
+    blind:"太想让所有人满意，最后累的是自己。",
+    celebs:"奥普拉、曼德拉、马拉拉" },
+  ENFP:{ g:"NF", gn:"外交家", nick:"竞选者", rare:8.1,
+    line:"快乐喷泉本泉，对全世界都抱着「万一很有趣呢」的期待。",
+    traits:["热情来得毫无预兆，感染力像开了扩音器","朋友遍天下，跟谁都能聊得火热","脑洞大开，永远对新事物第一个举手"],
+    blind:"热情续航看心情，专注力是薛定谔的专注力。",
+    celebs:"罗宾·威廉姆斯、宫崎骏、安妮·弗兰克" },
+  ISTJ:{ g:"SJ", gn:"守护者", nick:"物流师", rare:11.6,
+    line:"靠谱两个字就是你的出厂设置，答应的事从不掉链子。",
+    traits:["条理清晰，事情交到你手里就等于进了保险箱","记忆力惊人，细节和规矩记得比谁都牢","不爱说漂亮话，但做的永远比说的多"],
+    blind:"对计划外的变化适应偏慢，容易被说「太较真」。",
+    celebs:"乔治·华盛顿、巴菲特、默克尔" },
+  ISFJ:{ g:"SJ", gn:"守护者", nick:"守卫者", rare:13.8,
+    line:"温柔又坚定，你的好都是润物细无声的那种。",
+    traits:["记性好到可怕，你随口提过的喜好他都记得","照顾人是本能，谁不舒服你第一个察觉","踏实低调，是团队里最让人安心的存在"],
+    blind:"不会拒绝，委屈自己成全别人是老毛病。",
+    celebs:"老布什、凯特·米德尔顿、美国队长（虚构角色）" },
+  ESTJ:{ g:"SJ", gn:"守护者", nick:"总经理", rare:8.7,
+    line:"秩序感天生自带，你出现的地方，事情自然就理顺了。",
+    traits:["组织能力一流，分工、排期、推进样样拿手","直来直去，有一说一，不玩弯弯绕","责任心爆棚，说了几点交付就几点交付"],
+    blind:"有时太坚持「应该的样子」，灵活度可以再松一松。",
+    celebs:"洛克菲勒、亨利·福特、董明珠" },
+  ESFJ:{ g:"SJ", gn:"守护者", nick:"执政官", rare:12.0,
+    line:"人间小太阳，谁跟你在一起都会被照顾得明明白白。",
+    traits:["热心周到，聚会没你不行，冷场更不行","记人生日、口味、忌口，比本人还上心","氛围感大师，和谐就是你的 KPI"],
+    blind:"太在意别人的评价，一句否定能想一整天。",
+    celebs:"泰勒·斯威夫特、休·杰克曼、詹妮弗·洛佩兹" },
+  ISTP:{ g:"SP", gn:"探险家", nick:"鉴赏家", rare:5.4,
+    line:"话不多，但动手能力封神，什么东西到你手里都能修好。",
+    traits:["冷静沉着，越是突发状况越稳得住","好奇心都给了具体的东西：拆开、研究、装回去","自由至上，最烦被管束和被安排"],
+    blind:"情绪表达困难户，心里翻江倒海脸上风平浪静。",
+    celebs:"汤姆·克鲁斯、贝尔·格里尔斯、迈克尔·乔丹" },
+  ISFP:{ g:"SP", gn:"探险家", nick:"探险家", rare:8.8,
+    line:"温和随和的外壳里，藏着一颗谁也绑不住的自由灵魂。",
+    traits:["审美在线，对美和氛围有天生的雷达","活在当下，今天的晚霞比明天的计划重要","不争不抢，但触到底线会安静地转身离开"],
+    blind:"讨厌冲突到宁可憋着，规划性随缘。",
+    celebs:"周杰伦、迈克尔·杰克逊、奥黛丽·赫本" },
+  ESTP:{ g:"SP", gn:"探险家", nick:"企业家", rare:4.3,
+    line:"行动派本派，人生信条是：先做了再说。",
+    traits:["反应快胆子大，天生的焦点人物","社交场上的气氛王，跟谁都能打成一片","临场应变一流，计划赶不上变化？那正合你意"],
+    blind:"耐心余额不足，重复和等待是天敌。",
+    celebs:"丘吉尔、麦当娜、埃迪·墨菲" },
+  ESFP:{ g:"SP", gn:"探险家", nick:"表演者", rare:8.5,
+    line:"快乐制造机本机，有你在的地方就不可能冷场。",
+    traits:["表现欲和感染力双高，镜头感天生自带","对朋友大方又仗义，快乐就是要分享才对","乐观到离谱，天塌下来先笑为敬"],
+    blind:"专注力跟着兴趣走，正经事容易拖到最后。",
+    celebs:"玛丽莲·梦露、贾斯汀·比伯、彭于晏" }
+};
+var GROUP_COLORS = { NT:"#7b5ea7", NF:"#4e9a6f", SJ:"#4a7fb5", SP:"#d9a03f" };
+var GROUP_NAMES  = { NT:"分析师家族", NF:"外交家家族", SJ:"守护者家族", SP:"探险家家族" };
+var ORDER = ["INTJ","INTP","ENTJ","ENTP","INFJ","INFP","ENFJ","ENFP","ISTJ","ISFJ","ESTJ","ESFJ","ISTP","ISFP","ESTP","ESFP"];
+var LS_KEY = "mbti16LastResult";
+
+var idx = 0;              /* 当前题号 0..27 */
+var answers = [];         /* 每题所选字母，改答直接覆盖该位 */
+var atlasFrom = "start";  /* 图鉴返回目标：start / result */
+
+function $(id){ return document.getElementById(id); }
+function show(id){
+  ["startScreen","quizScreen","resultScreen","atlasScreen","typeScreen"].forEach(function(s){
+    $(s).classList.toggle("show", s === id);
+  });
+  $(id).scrollTop = 0;
+}
+
+/* ---------- 答题 ---------- */
+function startQuiz(){
+  idx = 0; answers = [];
+  renderQ();
+  show("quizScreen");
+}
+function renderQ(){
+  var q = QUESTIONS[idx];
+  $("qNow").textContent = idx + 1;
+  $("progFill").style.width = (idx / QUESTIONS.length * 100) + "%";
+  $("qText").textContent = q.q;
+  $("optAText").textContent = q.a.t;
+  $("optBText").textContent = q.b.t;
+  $("optA").classList.remove("picked");
+  $("optB").classList.remove("picked");
+  if(answers[idx]){ /* 回到已答过的题，恢复高亮 */
+    $(answers[idx] === q.a.s ? "optA" : "optB").classList.add("picked");
+  }
+  $("backBtn").disabled = idx === 0;
+}
+var advancing = false;
+function pick(which){
+  if(advancing) return;
+  var q = QUESTIONS[idx];
+  answers[idx] = (which === "A" ? q.a.s : q.b.s);
+  $(which === "A" ? "optA" : "optB").classList.add("picked");
+  advancing = true;
+  setTimeout(function(){
+    advancing = false;
+    if(idx < QUESTIONS.length - 1){ idx++; renderQ(); }
+    else { finish(); }
+  }, 240);
+}
+function goBack(){
+  if(idx === 0 || advancing) return;
+  idx--; renderQ();
+}
+
+/* ---------- 结算 ---------- */
+/* 平局规则（防御性，见头部注释）：I / N / F / P 优先 */
+function dimResult(dim, x, y){
+  var cx = 0, cy = 0;
+  for(var i = 0; i < QUESTIONS.length; i++){
+    if(QUESTIONS[i].dim === dim){
+      if(answers[i] === x) cx++;
+      else if(answers[i] === y) cy++;
+    }
+  }
+  var win = cx > cy ? x : (cy > cx ? y : y); /* 平局取 y —— 调用时 y 恒为 I/N/F/P */
+  var winCount = Math.max(cx, cy);
+  return { win:win, pct:Math.round(winCount / 7 * 100), cx:cx, cy:cy };
+}
+function computeResult(){
+  var rEI = dimResult("EI","E","I");
+  var rSN = dimResult("SN","S","N");
+  var rTF = dimResult("TF","T","F");
+  var rJP = dimResult("JP","J","P");
+  return { code: rEI.win + rSN.win + rTF.win + rJP.win,
+           dims: [ {x:"E", y:"I", r:rEI}, {x:"S", y:"N", r:rSN},
+                   {x:"T", y:"F", r:rTF}, {x:"J", y:"P", r:rJP} ] };
+}
+function finish(){
+  var res = computeResult();
+  try{ localStorage.setItem(LS_KEY, res.code); }catch(e){}
+  renderResult(res);
+  show("resultScreen");
+}
+function barsHTML(dims, color){
+  var html = "";
+  dims.forEach(function(d){
+    var winLeft = d.r.win === d.x;
+    var pct = d.r.pct;
+    html += '<div class="bar-row">'
+      + '<span class="bl' + (winLeft ? " win" : "") + '">' + d.x + '</span>'
+      + '<div class="bar-track"><div class="bar-fill ' + (winLeft ? "from-left" : "from-right")
+      + '" style="width:' + pct + '%;background:' + color + '"></div></div>'
+      + '<span class="br' + (!winLeft ? " win" : "") + '">' + d.y + '</span>'
+      + '<span class="bar-pct">' + (winLeft ? d.x : d.y) + " " + pct + '%</span></div>';
+  });
+  return html;
+}
+function traitsHTML(t){
+  var html = "";
+  t.traits.forEach(function(s){ html += '<li><i>✦</i><span>' + s + '</span></li>'; });
+  html += '<li class="blind"><i>⚠</i><span><b>盲点提醒：</b>' + t.blind + '</span></li>';
+  return html;
+}
+function renderResult(res){
+  var t = TYPES[res.code];
+  var color = GROUP_COLORS[t.g];
+  $("resultCard").style.setProperty("--gc", color);
+  $("rGroup").textContent = GROUP_NAMES[t.g];
+  $("rCode").textContent = res.code;
+  $("rNick").textContent = "· " + t.nick + " ·";
+  $("rLine").textContent = t.line;
+  $("rRare").innerHTML = "稀有度：约占人群 <b>" + t.rare + "%</b>（网传占比，仅供娱乐）";
+  $("rBars").innerHTML = barsHTML(res.dims, color);
+  $("rTraits").innerHTML = traitsHTML(t);
+  $("rCelebs").textContent = t.celebs + " —— 都是流传度很高的「同型」说法，图一乐。" ;
+  var d = res.dims;
+  $("shareText").textContent = "【16型人格】我是 " + res.code + "·" + t.nick + "！" + t.line
+    + "（" + d[0].r.win + " " + d[0].r.pct + "% / " + d[1].r.win + " " + d[1].r.pct + "% / "
+    + d[2].r.win + " " + d[2].r.pct + "% / " + d[3].r.win + " " + d[3].r.pct + "%）你是哪一型？敢来测测吗？";
+}
+
+/* ---------- 图鉴 ---------- */
+function renderAtlas(){
+  var mine = null;
+  try{ mine = localStorage.getItem(LS_KEY); }catch(e){}
+  var html = "";
+  ORDER.forEach(function(code){
+    var t = TYPES[code];
+    html += '<button class="atlas-cell" data-code="' + code + '" style="--gc:' + GROUP_COLORS[t.g] + '">'
+      + '<div class="ac-code">' + code + '</div>'
+      + '<div class="ac-nick">' + t.nick + '</div>'
+      + '<div class="ac-line">' + t.line + '</div>'
+      + (code === mine ? '<span class="ac-mine">我的结果</span>' : '')
+      + '</button>';
+  });
+  $("atlasGrid").innerHTML = html;
+  Array.prototype.forEach.call(document.querySelectorAll(".atlas-cell"), function(el){
+    el.addEventListener("click", function(){ openType(el.getAttribute("data-code")); });
+  });
+}
+function openAtlas(from){
+  atlasFrom = from;
+  renderAtlas();
+  show("atlasScreen");
+}
+function openType(code){
+  var t = TYPES[code];
+  $("typeCard").style.setProperty("--gc", GROUP_COLORS[t.g]);
+  $("tGroup").textContent = GROUP_NAMES[t.g];
+  $("tCode").textContent = code;
+  $("tNick").textContent = "· " + t.nick + " ·";
+  $("tLine").textContent = t.line;
+  $("tRare").innerHTML = "稀有度：约占人群 <b>" + t.rare + "%</b>（网传占比，仅供娱乐）";
+  $("tTraits").innerHTML = traitsHTML(t);
+  $("tCelebs").textContent = t.celebs + " —— 都是流传度很高的「同型」说法，图一乐。";
+  show("typeScreen");
+}
+
+/* ---------- 复制 ---------- */
+function copyText(txt, btn){
+  function done(){ var o = btn.textContent; btn.textContent = "已复制 ✓"; setTimeout(function(){ btn.textContent = o; }, 1600); }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(done, function(){ fallback(); });
+  } else { fallback(); }
+  function fallback(){
+    var ta = document.createElement("textarea");
+    ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); done(); }catch(e){}
+    document.body.removeChild(ta);
+  }
+}
+
+/* ---------- 初始化 ---------- */
+function refreshLast(){
+  var last = null;
+  try{ last = localStorage.getItem(LS_KEY); }catch(e){}
+  if(last && TYPES[last]){
+    $("lastResult").style.display = "block";
+    $("lastResult").innerHTML = "你上次测的是 <b>" + last + "·" + TYPES[last].nick + "</b><br>点下面按钮可以再测一次，或者先逛逛图鉴";
+  } else {
+    $("lastResult").style.display = "none";
+  }
+}
+$("startBtn").addEventListener("click", startQuiz);
+$("againBtn").addEventListener("click", startQuiz);
+$("backBtn").addEventListener("click", goBack);
+$("optA").addEventListener("click", function(){ pick("A"); });
+$("optB").addEventListener("click", function(){ pick("B"); });
+$("atlasBtn1").addEventListener("click", function(){ openAtlas("start"); });
+$("atlasBtn2").addEventListener("click", function(){ openAtlas("result"); });
+$("atlasBackBtn").addEventListener("click", function(){
+  show(atlasFrom === "result" ? "resultScreen" : "startScreen");
+});
+$("typeBackBtn").addEventListener("click", function(){ renderAtlas(); show("atlasScreen"); });
+$("typeTestBtn").addEventListener("click", startQuiz);
+$("copyBtn").addEventListener("click", function(){ copyText($("shareText").textContent, this); });
+refreshLast();
+</script>
+</body>
+</html>
