@@ -108,7 +108,7 @@
   /* ---------- 遮罩面板（暂停 / 结算） ---------- */
   .overlay {
     position:absolute; inset:0; z-index:20;
-    padding:20px;
+    padding:20px; overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch;
     display:none; align-items:center; justify-content:center;
     background:rgba(70,40,20,.38);
   }
@@ -555,7 +555,7 @@ function fallbackCopy(text) {
 }
 
 /* ============ 防滚动 / 防双击缩放 / 防下拉刷新 ============ */
-document.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
+/* 已移除全局 touchmove 拦截：会锁死矮屏上的面板滚动（2026-12-26 与猜旋律同批修复）；防缩放靠 viewport 与 touch-action */
 document.addEventListener('dblclick', function (e) { e.preventDefault(); });
 document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
 document.addEventListener('contextmenu', function (e) { if (e.target.closest('#stage')) e.preventDefault(); });

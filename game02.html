@@ -35,7 +35,7 @@
     background:linear-gradient(180deg,#ffe9a8,#ffc95e); border-radius:999px; padding:6px 12px;
     box-shadow:0 2px 8px rgba(0,0,0,.35); white-space:nowrap;
   }
-  .screen { display:none; flex:1; flex-direction:column; min-height:0; overflow-y:auto; }
+  .screen { display:none; flex:1; flex-direction:column; min-height:0; overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; }
   .screen.show { display:flex; }
 
   /* ---------- 首屏 ---------- */
@@ -565,6 +565,7 @@ function showReveal(got, wasGiveup){
   document.getElementById("revealFact").textContent = "《" + song.name + "》·" + song.origin + " —— " + song.fact;
   document.getElementById("nextBtn").textContent = state.idx === 4 ? "看结算 →" : "下一首 →";
   document.getElementById("reveal").classList.add("show");
+  setTimeout(function(){ document.getElementById("reveal").scrollIntoView({ behavior:"smooth", block:"nearest" }); }, 80);
   document.getElementById("playStatus").textContent = wasGiveup ? "记住这个旋律，下次就能猜中啦" : "答对啦！";
   renderHud();
 }
@@ -705,7 +706,7 @@ window.addEventListener("pagehide", stopPlayback);
 window.addEventListener("blur", function(){ if(isPlaying) stopPlayback(); });
 
 /* 防滚动 / 防双击缩放 / 防下拉刷新 */
-document.addEventListener("touchmove", function(e){ e.preventDefault(); }, { passive:false });
+/* 不再全局拦截 touchmove：会锁死 .screen 内部滚动，矮屏上揭晓区与「下一首」被裁掉够不着（2026-12-26 Peter 真机实测） */
 document.addEventListener("dblclick", function(e){ e.preventDefault(); });
 document.addEventListener("gesturestart", function(e){ e.preventDefault(); });
 /* 已移除 touchend 防双击守卫：会吞掉快速连点（审计实测），防缩放靠 viewport 与 touch-action */
