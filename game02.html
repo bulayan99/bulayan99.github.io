@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>听3秒猜旋律</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #171233 radial-gradient(120% 90% at 50% 0%, #3b2a6d 0%, #241a4e 45%, #171233 100%);
+    color:#f3efff;
+    overflow:hidden;
+    touch-action:none;
+    overscroll-behavior:none;
+    user-select:none; -webkit-user-select:none;
+  }
+  /* 右侧 76px 安全区：.app 的右内边距把全部可点元素挡在安全区外；底部留 104px+ */
+  .app {
+    height:100dvh; max-width:480px; margin:0 auto;
+    padding: calc(10px + env(safe-area-inset-top)) 92px calc(112px + env(safe-area-inset-bottom)) 16px;
+    display:flex; flex-direction:column; position:relative;
+  }
+  .topbar { display:flex; align-items:center; gap:10px; min-height:40px; }
+  .icon-btn {
+    width:40px; height:40px; border-radius:12px; border:1px solid rgba(255,255,255,.22);
+    background:rgba(255,255,255,.08); color:#fff; font-size:19px; line-height:1;
+    display:flex; align-items:center; justify-content:center; cursor:pointer; flex:0 0 auto;
+  }
+  .icon-btn.off { opacity:.45; }
+  .brand { font-size:15px; font-weight:700; letter-spacing:2px; opacity:.92; }
+  .lv-badge {
+    margin-left:auto; font-size:13px; font-weight:700; color:#2a1c05;
+    background:linear-gradient(180deg,#ffe9a8,#ffc95e); border-radius:999px; padding:6px 12px;
+    box-shadow:0 2px 8px rgba(0,0,0,.35); white-space:nowrap;
+  }
+  .screen { display:none; flex:1; flex-direction:column; min-height:0; }
+  .screen.show { display:flex; }
+
+  /* ---------- 首屏 ---------- */
+  .hero { text-align:center; margin-top:4vh; }
+  .hero h1 { font-size:34px; font-weight:900; letter-spacing:1px; line-height:1.25;
+    background:linear-gradient(180deg,#fff,#ffd98a); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .hero h1 .sec { color:#ffcf5c; -webkit-text-fill-color:#ffcf5c; font-size:40px; }
+  .hero p { margin-top:10px; font-size:15px; color:#cfc6f5; line-height:1.6; }
+  .big-btn {
+    margin:26px auto 0; display:block; border:none; cursor:pointer;
+    font-size:20px; font-weight:900; letter-spacing:2px; color:#33200a;
+    background:linear-gradient(180deg,#ffe9a8,#ffb84d); border-radius:999px; padding:16px 44px;
+    box-shadow:0 8px 22px rgba(255,170,40,.35), inset 0 -3px 0 rgba(160,90,0,.35);
+  }
+  .big-btn:active { transform:scale(.97); }
+  .best-line { margin-top:16px; font-size:13px; color:#a99ede; text-align:center; }
+  .rule-line { margin-top:auto; font-size:12px; color:#8f84c4; text-align:center; line-height:1.7; }
+
+  /* ---------- 磁带机 ---------- */
+  .deck { margin:14px auto 4px; width:min(100%,330px); }
+  .cassette {
+    background:linear-gradient(180deg,#4a3a8f,#372a6e);
+    border:2px solid rgba(255,255,255,.16); border-radius:18px; padding:16px 18px 14px;
+    box-shadow:0 14px 30px rgba(0,0,0,.45), inset 0 2px 0 rgba(255,255,255,.15);
+  }
+  .tape-label {
+    text-align:center; font-weight:900; letter-spacing:4px; font-size:14px; color:#ffe9a8;
+    border-bottom:2px dashed rgba(255,255,255,.18); padding-bottom:9px; margin-bottom:12px;
+  }
+  .tape-window {
+    display:flex; align-items:center; justify-content:space-between;
+    background:rgba(10,6,32,.55); border-radius:12px; padding:10px 18px;
+    border:1px solid rgba(255,255,255,.1);
+  }
+  .reel {
+    width:56px; height:56px; border-radius:50%; flex:0 0 auto;
+    background:
+      radial-gradient(circle, #171233 0 7px, transparent 8px),
+      conic-gradient(from 0deg, #d9d2ff 0 26deg, #6f5fc0 27deg 60deg, #d9d2ff 61deg 86deg, #6f5fc0 87deg 120deg, #d9d2ff 121deg 146deg, #6f5fc0 147deg 180deg, #d9d2ff 181deg 206deg, #6f5fc0 207deg 240deg, #d9d2ff 241deg 266deg, #6f5fc0 267deg 300deg, #d9d2ff 301deg 326deg, #6f5fc0 327deg 360deg);
+    border:3px solid #cfc6f5;
+  }
+  .playing .reel { animation:spin 1.15s linear infinite; }
+  .playing .reel.r2 { animation-duration:1.7s; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .tape-band { flex:1; height:7px; margin:0 12px; border-radius:4px;
+    background:repeating-linear-gradient(90deg,#8a6d3b 0 10px,#75592c 10px 20px); opacity:.85; }
+  .bars { display:flex; align-items:flex-end; justify-content:center; gap:5px; height:30px; margin-top:12px; }
+  .bars i { width:7px; border-radius:4px; background:linear-gradient(180deg,#ffd98a,#ff8a5c); height:22%;
+    transition:height .15s; }
+  .playing .bars i { animation:eq .7s ease-in-out infinite alternate; }
+  .playing .bars i:nth-child(1){ animation-delay:0s; } .playing .bars i:nth-child(2){ animation-delay:.13s; }
+  .playing .bars i:nth-child(3){ animation-delay:.26s; } .playing .bars i:nth-child(4){ animation-delay:.07s; }
+  .playing .bars i:nth-child(5){ animation-delay:.19s; } .playing .bars i:nth-child(6){ animation-delay:.31s; }
+  .playing .bars i:nth-child(7){ animation-delay:.1s; }
+  @keyframes eq { from { height:14%; } to { height:96%; } }
+  .play-status { text-align:center; font-size:14px; color:#cfc6f5; min-height:22px; margin-top:8px; }
+
+  /* ---------- 游戏区 ---------- */
+  .progress-row { display:flex; align-items:center; gap:10px; margin-top:6px; }
+  .progress-txt { font-size:15px; font-weight:800; white-space:nowrap; }
+  .progress-txt b { color:#ffcf5c; font-size:18px; }
+  .dots { display:flex; gap:5px; flex:1; }
+  .dots i { flex:1; height:7px; border-radius:4px; background:rgba(255,255,255,.16); }
+  .dots i.done { background:#7be495; } .dots i.cur { background:#ffcf5c; } .dots i.miss { background:#ff7a7a; }
+  .score-row { display:flex; gap:8px; margin-top:10px; }
+  .chip { font-size:13px; background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.14);
+    border-radius:999px; padding:5px 12px; }
+  .chip b { color:#ffcf5c; }
+  .replay-row { display:flex; gap:10px; margin-top:14px; }
+  .replay-btn {
+    flex:1; border-radius:14px; padding:13px 6px; font-size:15px; font-weight:800; cursor:pointer;
+    border:1px solid rgba(255,255,255,.25); background:rgba(255,255,255,.1); color:#fff;
+  }
+  .replay-btn.gold { background:linear-gradient(180deg,#ffe9a8,#ffc95e); color:#33200a; border:none; }
+  .replay-btn:disabled { opacity:.38; }
+  .replay-btn small { display:block; font-size:11px; font-weight:600; opacity:.75; margin-top:3px; }
+  .options { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
+  .opt {
+    border:1px solid rgba(255,255,255,.2); background:rgba(64,50,140,.55); color:#fff; cursor:pointer;
+    border-radius:14px; padding:15px 8px; font-size:16px; font-weight:700; display:flex; align-items:center; gap:8px;
+    text-align:left; line-height:1.3;
+  }
+  .opt .tag { flex:0 0 auto; width:26px; height:26px; border-radius:8px; background:rgba(255,255,255,.16);
+    display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:900; }
+  .opt.right { background:#1f7a45; border-color:#7be495; }
+  .opt.wrong { background:#8c2f3e; border-color:#ff7a7a; opacity:.75; }
+  .opt:disabled { cursor:default; }
+  .reveal {
+    display:none; margin-top:14px; background:rgba(123,228,149,.12); border:1px solid rgba(123,228,149,.5);
+    border-radius:14px; padding:13px 14px;
+  }
+  .reveal.show { display:block; }
+  .reveal .r-name { font-size:17px; font-weight:900; color:#a9f2bd; }
+  .reveal .r-fact { font-size:13px; color:#dff5e4; margin-top:5px; line-height:1.6; }
+  .next-btn {
+    margin-top:12px; width:100%; border:none; cursor:pointer; border-radius:12px; padding:13px;
+    font-size:16px; font-weight:900; letter-spacing:2px; color:#33200a;
+    background:linear-gradient(180deg,#ffe9a8,#ffb84d);
+  }
+
+  /* ---------- 结算 ---------- */
+  .result-card { margin-top:4vh; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.16);
+    border-radius:20px; padding:24px 18px; text-align:center; }
+  .result-card .r-title { font-size:15px; color:#cfc6f5; letter-spacing:3px; }
+  .result-card .r-score { font-size:52px; font-weight:900; color:#ffcf5c; margin:6px 0 2px; }
+  .result-card .r-sub { font-size:15px; color:#e9e4ff; line-height:1.7; }
+  .result-card .r-lv { display:inline-block; margin-top:10px; font-size:15px; font-weight:900; color:#2a1c05;
+    background:linear-gradient(180deg,#ffe9a8,#ffc95e); border-radius:999px; padding:7px 16px; }
+  .share-box { margin-top:16px; background:rgba(10,6,32,.5); border:1px dashed rgba(255,255,255,.3);
+    border-radius:12px; padding:12px; font-size:14px; line-height:1.65; color:#efeaff; text-align:left; }
+  .row-btns { display:flex; gap:10px; margin-top:16px; }
+  .ghost-btn { flex:1; border-radius:12px; padding:13px 6px; font-size:15px; font-weight:800; cursor:pointer;
+    border:1px solid rgba(255,255,255,.3); background:transparent; color:#fff; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <button class="icon-btn" id="soundBtn" aria-label="音效开关">♪</button>
+    <div class="brand">听 3 秒 · 猜 旋 律</div>
+    <div class="lv-badge" id="lvBadge">Lv.1 初听玩家</div>
+  </div>
+
+  <!-- 首屏 -->
+  <section class="screen show" id="startScreen">
+    <div class="deck" id="deckStart"></div>
+    <div class="hero">
+      <h1>只听 <span class="sec">3 秒</span><br>你能猜出几首？</h1>
+      <p>10 首耳熟能详的经典旋律，只放开头 3 秒。<br>猜对升级，称号从「初听玩家」一路打到「乐感之王」。</p>
+      <button class="big-btn" id="startBtn">点我开始听</button>
+      <div class="best-line" id="startBest"></div>
+    </div>
+    <div class="rule-line">建议打开声音游玩 · 点错可以再猜，但分数会递减<br>「重听前奏」每关限 1 次，用了本关最高 60 分</div>
+  </section>
+
+  <!-- 游戏屏 -->
+  <section class="screen" id="gameScreen">
+    <div class="progress-row">
+      <div class="progress-txt">第 <b id="lvlNow">1</b>/10 关</div>
+      <div class="dots" id="dots"></div>
+    </div>
+    <div class="score-row">
+      <div class="chip">总分 <b id="scoreNow">0</b></div>
+      <div class="chip">本关可得 <b id="scorePot">100</b></div>
+      <div class="chip">已答对 <b id="rightNow">0</b></div>
+    </div>
+    <div class="deck" id="deckGame"></div>
+    <div class="play-status" id="playStatus">准备播放…</div>
+    <div class="replay-row">
+      <button class="replay-btn gold" id="replayBtn">↻ 再听 3 秒<small>不限次数</small></button>
+      <button class="replay-btn" id="extBtn">重听前奏 · 约 6 秒<small>每关限 1 次 · 本关最高 60 分</small></button>
+    </div>
+    <div class="options" id="options"></div>
+    <div class="reveal" id="reveal">
+      <div class="r-name" id="revealName"></div>
+      <div class="r-fact" id="revealFact"></div>
+      <button class="next-btn" id="nextBtn">下一关 →</button>
+    </div>
+  </section>
+
+  <!-- 结算屏 -->
+  <section class="screen" id="resultScreen">
+    <div class="result-card">
+      <div class="r-title">挑 战 结 果</div>
+      <div class="r-score"><span id="finalScore">0</span><span style="font-size:20px;"> 分</span></div>
+      <div class="r-sub" id="finalSub"></div>
+      <div class="r-lv" id="finalLv"></div>
+      <div class="best-line" id="finalBest"></div>
+      <div class="share-box" id="shareText"></div>
+      <div class="row-btns">
+        <button class="ghost-btn" id="copyBtn">复制文案</button>
+        <button class="next-btn" style="margin-top:0;flex:1.4;" id="againBtn">再来一局</button>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+"use strict";
+/* ================= 曲库 =================
+   音符格式：[简谱数字, 八度偏移, 拍数]；八度 0=中央区, 1=高八度, -1=低八度。
+   全部为公有领域传统/古典旋律，仅存音符序列，WebAudio 现场合成，不含任何音频文件。 */
+var SEMI = {1:0, 2:2, 3:4, 4:5, 5:7, 6:9, 7:11};
+var BASE = 261.63; /* C4 */
+function freqOf(d, oct){ return BASE * Math.pow(2, SEMI[d]/12) * Math.pow(2, oct); }
+
+var SONGS = [
+  { name:"小星星", beat:0.42,
+    main:[[1,0,1],[1,0,1],[5,0,1],[5,0,1],[6,0,1],[6,0,1],[5,0,2]],
+    ext: [[4,0,1],[4,0,1],[3,0,1],[3,0,1],[2,0,1],[2,0,1],[1,0,2]],
+    distract:["两只老虎","玛丽有只小羊羔","铃儿响叮当"],
+    fact:"它改编自法国民谣《妈妈请听我说》，莫扎特曾专门为这段旋律写过一首变奏曲。" },
+  { name:"两只老虎", beat:0.40,
+    main:[[1,0,1],[2,0,1],[3,0,1],[1,0,1],[1,0,1],[2,0,1],[3,0,1],[1,0,1]],
+    ext: [[3,0,1],[4,0,1],[5,0,2],[3,0,1],[4,0,1],[5,0,2]],
+    distract:["小星星","玛丽有只小羊羔","新年好"],
+    fact:"它和法国民谣《雅克弟弟》是同一首曲子，传到中国后被填上了老虎的词。" },
+  { name:"茉莉花", beat:0.62,
+    main:[[3,0,0.5],[3,0,0.5],[5,0,0.5],[6,0,0.5],[1,1,0.75],[1,1,0.25],[6,0,0.5],[5,0,0.5],[5,0,1.5]],
+    ext: [[5,0,0.5],[5,0,0.5],[6,0,0.5],[5,0,0.5],[3,0,0.5],[2,0,0.5],[3,0,1],[2,0,1.5]],
+    distract:["康定情歌","送别","东方红"],
+    fact:"这首江苏民歌被普契尼写进歌剧《图兰朵》，从此传遍全世界。" },
+  { name:"欢乐颂", beat:0.42,
+    main:[[3,0,1],[3,0,1],[4,0,1],[5,0,1],[5,0,1],[4,0,1],[3,0,1],[2,0,1]],
+    ext: [[1,0,1],[1,0,1],[2,0,1],[3,0,1],[3,0,1.5],[2,0,0.5],[2,0,2]],
+    distract:["卡农","月光奏鸣曲","土耳其进行曲"],
+    fact:"出自贝多芬《第九交响曲》末乐章，如今是欧盟的盟歌。" },
+  { name:"卡农", beat:0.38,
+    /* 巴赫贝尔《D大调卡农》第一小提琴主旋律开头（二分音符线条），整体移调到 C 大调 */
+    main:[[3,1,1],[2,1,1],[1,1,1],[7,0,1],[6,0,1],[5,0,1],[6,0,1],[7,0,1]],
+    ext: [[2,1,1],[1,1,1],[7,0,1],[6,0,1],[5,0,1],[4,0,1],[5,0,1],[3,0,1]],
+    distract:["欢乐颂","梦中的婚礼","秋日私语"],
+    fact:"巴赫贝尔约 1680 年创作：三把小提琴先后进入，依次模仿同一段旋律，像接力一样。" },
+  { name:"新年好", beat:0.40,
+    main:[[1,0,1],[1,0,1],[1,0,1],[5,0,1],[5,0,1],[5,0,1],[5,0,1],[3,0,1]],
+    ext: [[5,0,1],[5,0,1],[3,0,1],[2,0,1],[3,0,1],[2,0,1],[1,0,2]],
+    distract:["铃儿响叮当","恭喜恭喜","生日快乐"],
+    fact:"它改编自一首英国儿歌，如今是中国人过年拜年时最常唱的开场曲。" },
+  { name:"玛丽有只小羊羔", beat:0.40,
+    main:[[3,0,1],[2,0,1],[1,0,1],[2,0,1],[3,0,1],[3,0,1],[3,0,2]],
+    ext: [[2,0,1],[2,0,1],[2,0,2],[3,0,1],[5,0,1],[5,0,2]],
+    distract:["小星星","两只老虎","粉刷匠"],
+    fact:"1877 年爱迪生发明留声机后，拿它做了最早的录音测试之一。" },
+  { name:"铃儿响叮当", beat:0.40,
+    main:[[3,0,1],[3,0,1],[3,0,2],[3,0,1],[3,0,1],[3,0,2]],
+    ext: [[3,0,1],[5,0,1],[1,0,1],[2,0,1],[3,0,3]],
+    distract:["新年好","平安夜","祝你圣诞快乐"],
+    fact:"1857 年它其实是为感恩节写的，后来阴差阳错成了圣诞节的代表歌曲。" },
+  { name:"康定情歌", beat:0.40,
+    main:[[6,0,1],[1,1,1],[6,0,1],[5,0,1],[3,0,1],[5,0,1],[6,0,2]],
+    ext: [[3,0,1],[5,0,1],[6,0,1],[5,0,1],[3,0,1],[2,0,1],[1,0,1],[2,0,2]],
+    distract:["茉莉花","青藏高原","鸿雁"],
+    fact:"它来自四川康定跑马山一带，又叫《跑马溜溜的山上》，是流传最广的情歌民歌之一。" },
+  { name:"送别", beat:0.42,
+    main:[[5,0,1],[3,0,1],[5,0,1],[1,1,1],[6,0,1.5],[1,1,0.5],[5,0,2]],
+    ext: [[5,0,1],[1,0,1],[2,0,1],[3,0,1],[1,0,2]],
+    distract:["茉莉花","康定情歌","橄榄树"],
+    fact:"李叔同（弘一法师）填的词，旋律借自美国作曲家奥德威的《梦见家和母亲》。" }
+];
+
+var LV_TITLES = ["Lv.1 初听玩家","Lv.2 耳熟能详","Lv.3 乐感达人","Lv.4 旋律猎手","Lv.5 乐感之王"];
+function lvIndex(right){ if(right>=9) return 4; if(right>=7) return 3; if(right>=5) return 2; if(right>=3) return 1; return 0; }
+
+/* ================= 音频引擎 ================= */
+var actx = null, master = null, soundOn = true;
+var liveNodes = [], endTimer = null, playToken = 0, isPlaying = false;
+
+function ensureCtx(){
+  if(!actx){
+    var AC = window.AudioContext || window.webkitAudioContext;
+    actx = new AC();
+    master = actx.createGain(); master.gain.value = 0.9; master.connect(actx.destination);
+  }
+  if(actx.state === "suspended") actx.resume();
+  return actx;
+}
+function pianoTone(f, t, dur){
+  var g = actx.createGain();
+  var peak = 0.5, dec = Math.max(dur, 0.35);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(peak * 0.45, t + 0.09);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dec);
+  var o1 = actx.createOscillator(); o1.type = "sine"; o1.frequency.value = f;
+  var o2 = actx.createOscillator(); o2.type = "triangle"; o2.frequency.value = f * 2;
+  var g2 = actx.createGain(); g2.gain.value = 0.28;
+  var o3 = actx.createOscillator(); o3.type = "sine"; o3.frequency.value = f * 3;
+  var g3 = actx.createGain(); g3.gain.value = 0.07;
+  var flt = actx.createBiquadFilter(); flt.type = "lowpass"; flt.frequency.value = 3800;
+  o1.connect(g); o2.connect(g2); g2.connect(g); o3.connect(g3); g3.connect(g);
+  g.connect(flt); flt.connect(master);
+  [o1,o2,o3].forEach(function(o){ o.start(t); o.stop(t + dec + 0.05); liveNodes.push(o); });
+}
+function setPlayingUI(on){
+  isPlaying = on;
+  document.querySelectorAll(".deck").forEach(function(d){ d.classList.toggle("playing", on); });
+  document.getElementById("playStatus").textContent = on ? "♪ 正在播放，仔细听…" : (state.started && !state.answered ? "猜猜这是哪首歌？" : document.getElementById("playStatus").textContent);
+}
+function stopPlayback(){
+  playToken++;
+  if(endTimer){ clearTimeout(endTimer); endTimer = null; }
+  liveNodes.forEach(function(o){ try{ o.stop(); }catch(e){} try{ o.disconnect(); }catch(e){} });
+  liveNodes = [];
+  if(isPlaying) setPlayingUI(false);
+}
+function playSeq(notes, beat){
+  if(!soundOn){ ensureCtx(); }
+  ensureCtx(); stopPlayback();
+  var my = playToken;
+  var t = actx.currentTime + 0.07;
+  var startT = t;
+  notes.forEach(function(n){
+    pianoTone(freqOf(n[0], n[1]), t, n[2] * beat * 0.94);
+    t += n[2] * beat;
+  });
+  setPlayingUI(true);
+  var totalMs = (t - startT) * 1000 + 60;
+  endTimer = setTimeout(function(){ if(my === playToken) setPlayingUI(false); }, totalMs);
+}
+function sfx(ok){
+  if(!soundOn) return;
+  ensureCtx();
+  var t = actx.currentTime + 0.02;
+  if(ok){
+    [[1,0],[3,0],[5,0],[1,1]].forEach(function(n, i){ pianoTone(freqOf(n[0], n[1]), t + i * 0.09, 0.22); });
+  } else {
+    var o = actx.createOscillator(); o.type = "sawtooth"; o.frequency.value = 155;
+    var g = actx.createGain();
+    g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    var f = actx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 700;
+    o.connect(f); f.connect(g); g.connect(master); o.start(t); o.stop(t + 0.25); liveNodes.push(o);
+  }
+}
+
+/* ================= 游戏状态 ================= */
+var BEST_KEY = "ting3miaoBest";
+var state = null;
+function freshState(){
+  return { idx:0, score:0, right:0, wrongs:0, extUsed:false, answered:false, started:false, results:[] };
+}
+function potential(){
+  var base = state.extUsed ? 60 : 100;
+  return Math.max(20, base - state.wrongs * 20);
+}
+function best(){ try{ return parseInt(localStorage.getItem(BEST_KEY) || "0", 10) || 0; }catch(e){ return 0; } }
+function saveBest(v){ try{ if(v > best()) localStorage.setItem(BEST_KEY, String(v)); }catch(e){} }
+
+function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j = Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+function show(id){
+  ["startScreen","gameScreen","resultScreen"].forEach(function(s){ document.getElementById(s).classList.toggle("show", s === id); });
+}
+function renderTop(){
+  document.getElementById("lvBadge").textContent = LV_TITLES[lvIndex(state ? state.right : 0)];
+}
+function renderDots(){
+  var box = document.getElementById("dots"); box.innerHTML = "";
+  for(var i=0;i<10;i++){
+    var d = document.createElement("i");
+    if(state.results[i] === true) d.className = "done";
+    else if(state.results[i] === false) d.className = "miss";
+    else if(i === state.idx) d.className = "cur";
+    box.appendChild(d);
+  }
+}
+function renderHud(){
+  document.getElementById("lvlNow").textContent = state.idx + 1;
+  document.getElementById("scoreNow").textContent = state.score;
+  document.getElementById("scorePot").textContent = state.answered ? 0 : potential();
+  document.getElementById("rightNow").textContent = state.right;
+  renderDots(); renderTop();
+}
+function startLevel(){
+  state.wrongs = 0; state.extUsed = false; state.answered = false;
+  var song = SONGS[state.idx];
+  document.getElementById("reveal").classList.remove("show");
+  document.getElementById("extBtn").disabled = false;
+  document.getElementById("playStatus").textContent = "准备播放…";
+  var names = shuffle([song.name].concat(song.distract));
+  var box = document.getElementById("options"); box.innerHTML = "";
+  names.forEach(function(nm, i){
+    var b = document.createElement("button");
+    b.className = "opt";
+    b.innerHTML = '<span class="tag">' + "ABCD"[i] + "</span><span>" + nm + "</span>";
+    b.addEventListener("click", function(){ guess(b, nm); });
+    box.appendChild(b);
+  });
+  renderHud();
+  playSeq(song.main, song.beat);
+}
+function guess(btn, nm){
+  if(state.answered) return;
+  var song = SONGS[state.idx];
+  if(nm === song.name){
+    state.answered = true;
+    var got = potential();
+    state.score += got; state.right++;
+    state.results[state.idx] = true;
+    stopPlayback(); sfx(true);
+    btn.classList.add("right");
+    document.querySelectorAll(".opt").forEach(function(o){ o.disabled = true; });
+    document.getElementById("revealName").textContent = "✓ 答对了！《" + song.name + "》 +" + got + " 分";
+    document.getElementById("revealFact").textContent = song.fact;
+    document.getElementById("nextBtn").textContent = state.idx === 9 ? "看成绩 →" : "下一关 →";
+    document.getElementById("reveal").classList.add("show");
+    document.getElementById("playStatus").textContent = "答对啦！";
+    renderHud();
+  } else {
+    state.wrongs++;
+    btn.classList.add("wrong"); btn.disabled = true;
+    sfx(false);
+    document.getElementById("playStatus").textContent = "不对哦，再想想——耳熟的那首叫什么？";
+    renderHud();
+  }
+}
+function finish(){
+  stopPlayback();
+  saveBest(state.score);
+  show("resultScreen");
+  document.getElementById("finalScore").textContent = state.score;
+  document.getElementById("finalSub").innerHTML = "10 首里答对了 <b style='color:#ffcf5c'>" + state.right + "</b> 首";
+  document.getElementById("finalLv").textContent = "最终称号：" + LV_TITLES[lvIndex(state.right)];
+  document.getElementById("finalBest").textContent = "历史最佳：" + best() + " 分";
+  document.getElementById("shareText").textContent =
+    "【听3秒猜旋律】我 10 首对了 " + state.right + " 首，拿到「" + LV_TITLES[lvIndex(state.right)].replace(/^Lv\.\d /,"") + "」称号，" + state.score + " 分！你敢来挑战吗？";
+  renderTop();
+}
+function startGame(){
+  ensureCtx();
+  state = freshState(); state.started = true;
+  show("gameScreen");
+  startLevel();
+}
+
+/* ================= 磁带机 DOM（两处共用一份标记） ================= */
+var DECK_HTML =
+  '<div class="cassette"><div class="tape-label">MELODY · MIX</div>' +
+  '<div class="tape-window"><div class="reel"></div><div class="tape-band"></div><div class="reel r2"></div></div>' +
+  '<div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>';
+document.getElementById("deckStart").innerHTML = DECK_HTML;
+document.getElementById("deckGame").innerHTML = DECK_HTML;
+
+/* ================= 事件 ================= */
+document.getElementById("startBtn").addEventListener("click", startGame);
+document.getElementById("againBtn").addEventListener("click", startGame);
+document.getElementById("nextBtn").addEventListener("click", function(){
+  if(state.idx >= 9){ finish(); } else { state.idx++; startLevel(); }
+});
+document.getElementById("replayBtn").addEventListener("click", function(){
+  if(!state || state.answered) return;
+  playSeq(SONGS[state.idx].main, SONGS[state.idx].beat);
+});
+document.getElementById("extBtn").addEventListener("click", function(){
+  if(!state || state.answered || state.extUsed) return;
+  state.extUsed = true;
+  this.disabled = true;
+  renderHud();
+  var s = SONGS[state.idx];
+  playSeq(s.main.concat(s.ext), s.beat);
+});
+document.getElementById("soundBtn").addEventListener("click", function(){
+  soundOn = !soundOn;
+  this.classList.toggle("off", !soundOn);
+  this.textContent = soundOn ? "♪" : "✕";
+  if(master) master.gain.value = soundOn ? 0.9 : 0;
+  if(!soundOn) stopPlayback();
+});
+document.getElementById("copyBtn").addEventListener("click", function(){
+  var txt = document.getElementById("shareText").textContent;
+  var done = function(){ document.getElementById("copyBtn").textContent = "已复制 ✓"; };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(done, function(){ fallbackCopy(txt); done(); });
+  } else { fallbackCopy(txt); done(); }
+});
+function fallbackCopy(txt){
+  var ta = document.createElement("textarea");
+  ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand("copy"); }catch(e){}
+  document.body.removeChild(ta);
+}
+
+/* 切后台/暂停：停掉正在播的旋律，回来点「再听3秒」即可，不让状态错乱 */
+document.addEventListener("visibilitychange", function(){
+  if(document.hidden) stopPlayback();
+});
+window.addEventListener("pagehide", stopPlayback);
+window.addEventListener("blur", function(){ if(isPlaying) stopPlayback(); });
+
+/* 防滚动 / 防双击缩放 / 防下拉刷新 */
+document.addEventListener("touchmove", function(e){ e.preventDefault(); }, { passive:false });
+document.addEventListener("dblclick", function(e){ e.preventDefault(); });
+document.addEventListener("gesturestart", function(e){ e.preventDefault(); });
+/* 已移除 touchend 防双击守卫：会吞掉快速连点（审计实测），防缩放靠 viewport 与 touch-action */
+
+/* 首屏最佳纪录 */
+(function(){
+  var b = best();
+  document.getElementById("startBest").textContent = b > 0 ? "历史最佳：" + b + " 分" : "";
+  state = freshState();
+  renderTop();
+})();
+</script>
+</body>
+</html>
