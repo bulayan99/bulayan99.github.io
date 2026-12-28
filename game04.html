@@ -45,6 +45,14 @@
     border:none; background:#175263; color:#eafcff; border-radius:999px;
     font-size:11.5px; font-weight:700; padding:5px 10px; cursor:pointer;
   }
+  /* 本节生效增益指示牌 */
+  #buff-tag {
+    display:none; margin-top:5px; text-align:center;
+    font-size:11.5px; font-weight:800; color:#7a4d00;
+    background:#ffe9a8; border:1.5px solid #e8c33a; border-radius:999px;
+    padding:2.5px 10px;
+  }
+  #buff-tag.on { display:block; }
 
   /* ---------- 场景 ---------- */
   #scene {
@@ -164,11 +172,25 @@
     width:78%; max-width:340px; z-index:7;
   }
   #player-head { text-align:center; margin-bottom:-8px; position:relative; z-index:2; }
+  /* 主角背对镜头、面朝讲台：只见后脑勺 + 肩背，坐在课桌近侧 */
   #player-head .p-head {
     display:inline-block; width:44px; height:44px; border-radius:50%;
-    background:#f2c094; border:3px solid #d99e63; position:relative;
+    background:#38322e; border:3px solid #2a2522; position:relative; z-index:2;
   }
-  #player-head .p-head:before { content:""; position:absolute; left:6%; top:-10%; width:88%; height:44%; background:#333; border-radius:50% 50% 0 0; }
+  #player-head .p-head:before { /* 发丝高光 */
+    content:""; position:absolute; left:20%; top:12%; width:36%; height:22%;
+    background:rgba(255,255,255,.16); border-radius:50%;
+  }
+  #player-head .p-head:after { /* 脖子 */
+    content:""; position:absolute; left:50%; bottom:-8px; transform:translateX(-50%);
+    width:16px; height:10px; background:#f2c094; border-radius:0 0 6px 6px; z-index:-1;
+  }
+  #player-head .p-shoulders {
+    position:absolute; left:50%; top:35px; transform:translateX(-50%);
+    width:80px; height:28px; background:#c4503c;
+    border:3px solid #9c3a2a; border-bottom:none;
+    border-radius:28px 28px 0 0; z-index:1;
+  }
   #player-head.sleeping .p-head { transform:rotate(90deg) translateX(6px); }
   #desk-top {
     background:linear-gradient(#c98d54,#b57e46);
@@ -228,26 +250,50 @@
   #desk-top.snacking #item-snack { display:block; }
 
   /* 同桌 */
-  #deskmate { position:absolute; right:0.5%; bottom:23%; z-index:6; width:86px; text-align:center; }
+  #deskmate { position:absolute; right:0.5%; bottom:23%; z-index:6; width:86px; text-align:center; transition:transform .25s ease; }
+  #deskmate.lean { transform:translateX(-11px) rotate(-5deg); }
   #deskmate .s-head { width:34px; height:34px; }
   #deskmate .s-head:before { content:""; position:absolute; left:8%; top:-9%; width:84%; height:42%; background:#263238; border-radius:50% 50% 0 0; }
   #deskmate .s-body { background:#2e86ab; width:44px; height:30px; }
   #deskmate .mini-desk { width:86px; }
   #mate-bubble {
-    position:absolute; left:50%; top:-30px; transform:translateX(-50%) scale(0);
+    position:absolute; right:-4px; top:-34px; transform:scale(0); transform-origin:bottom right;
     background:#fff; border:2px solid #2e86ab; color:#175263; border-radius:10px;
     font-size:11px; font-weight:800; padding:2px 8px; white-space:nowrap;
     transition:transform .18s; z-index:9;
   }
-  #mate-bubble.on { transform:translateX(-50%) scale(1); }
+  #mate-bubble.on { transform:scale(1); }
   #deskmate.chatting .s-head { animation:note .6s infinite alternate ease-in-out; }
 
   /* 传纸条 */
-  #note-fly {
+  #note-fly, .note-ghost {
     position:absolute; width:26px; height:17px; background:#fffbe9;
     border:2px solid #d8c9a3; border-radius:3px; z-index:9;
     display:none; box-shadow:0 2px 3px rgba(0,0,0,.25);
+    pointer-events:none;
   }
+  .note-ghost { z-index:8; }
+  #note-ghost1 { opacity:.38; }
+  #note-ghost2 { opacity:.16; }
+
+  /* 头顶称号名牌 */
+  #title-plate {
+    position:absolute; left:50%; bottom:calc(100% + 5px); transform:translateX(-50%);
+    font-size:11px; font-weight:900; letter-spacing:1px; white-space:nowrap;
+    padding:2.5px 10px; border-radius:999px; border:2px solid;
+    display:none; z-index:5; box-shadow:0 2px 4px rgba(0,0,0,.25);
+  }
+  #title-plate.on { display:block; }
+
+  /* 浮动小反馈（纸条送达 / 同桌好险） */
+  #gain-tip {
+    position:absolute; left:50%; bottom:35%; transform:translateX(-50%) translateY(6px);
+    font-size:13px; font-weight:900; color:#2e7d32; white-space:nowrap;
+    background:rgba(255,255,255,.94); border:1.5px solid #a5c9a1; border-radius:999px;
+    padding:3px 12px; opacity:0; transition:opacity .25s, transform .25s;
+    z-index:12; pointer-events:none;
+  }
+  #gain-tip.on { opacity:1; transform:translateX(-50%) translateY(0); }
 
   /* 横幅提示 */
   #banner {
@@ -276,6 +322,24 @@
   #toggleBtn:active { transform:translateY(2px); box-shadow:0 2px 0 #1e6e3e; }
   #toggleBtn.busy-mode { background:#e2703a; box-shadow:0 4px 0 #a34d22; }
   #toggleBtn:disabled { background:#9a8b78; box-shadow:0 4px 0 #6f6355; }
+
+  /* ---------- 主动技能按钮 ---------- */
+  #skillbar { display:flex; gap:8px; padding:0 12px 9px; background:#f7ead2; }
+  .skill-btn {
+    flex:1; border:none; border-radius:12px; padding:9px 0; cursor:pointer;
+    font-size:14.5px; font-weight:900; letter-spacing:1px; color:#fff;
+    background:#2e86ab; box-shadow:0 3px 0 #1d5a75;
+    position:relative; overflow:hidden;
+  }
+  .skill-btn.look { background:#7e57c2; box-shadow:0 3px 0 #54398a; }
+  .skill-btn:active { transform:translateY(2px); box-shadow:0 1px 0 rgba(0,0,0,.35); }
+  .skill-btn:disabled { background:#9a8b78; box-shadow:0 3px 0 #6f6355; cursor:default; }
+  .skill-btn .fill {
+    position:absolute; left:0; top:0; bottom:0; width:100%;
+    background:rgba(255,255,255,.22); pointer-events:none;
+  }
+  .skill-btn .lb, .skill-btn .st { position:relative; z-index:1; }
+  .skill-btn .st { font-size:11px; font-weight:700; opacity:.9; }
 
   /* ---------- 覆盖层（开始/课间/结算/图鉴/称号库） ---------- */
   .overlay {
@@ -400,6 +464,7 @@
       <div id="mult-wrap"><div id="multbar"></div></div>
       <button id="muteBtn">音效 开</button>
     </div>
+    <div id="buff-tag"></div>
   </div>
 
   <!-- 场景 -->
@@ -453,7 +518,7 @@
     </div>
 
     <div id="mydesk">
-      <div id="player-head"><span class="p-head"></span></div>
+      <div id="player-head"><span class="p-shoulders"></span><span class="p-head"></span><div id="title-plate"></div></div>
       <div id="desk-top">
         <div class="desk-item" id="item-book"><div class="ib">语文</div></div>
         <div class="desk-item" id="item-note"><div class="in"><div class="line"></div><div class="line"></div><div class="line"></div></div></div>
@@ -468,12 +533,19 @@
       </div>
     </div>
 
+    <div class="note-ghost" id="note-ghost2"></div>
+    <div class="note-ghost" id="note-ghost1"></div>
     <div id="note-fly"></div>
+    <div id="gain-tip"></div>
     <div id="hurt"></div>
     <div id="banner"></div>
   </div>
 
   <div id="statusbar">点下面的按钮，趁老师写板书开始摸鱼！</div>
+  <div id="skillbar">
+    <button class="skill-btn" id="skill-note"><span class="fill"></span><span class="lb">传纸条</span> <span class="st"></span></button>
+    <button class="skill-btn look" id="skill-look"><span class="fill"></span><span class="lb">同桌放风</span> <span class="st"></span></button>
+  </div>
   <button id="toggleBtn">开始摸鱼</button>
 
   <!-- 开始页 -->
@@ -569,15 +641,14 @@ const ACTS = {
   chat:  { name:'和同桌说小话', sub:['聊八卦','对答案'],   rate:0.4, delay:250,  risk:'低', cls:'risk-lo' },
   snack: { name:'吃零食',   sub:['偷吃辣条','嗑瓜子'],     rate:0.6, delay:400,  risk:'中', cls:'risk-mid' },
   novel: { name:'偷看小说', sub:['藏在课本下'],            rate:0.7, delay:500,  risk:'中', cls:'risk-mid' },
-  note:  { name:'传纸条',   sub:['纸条传递中'],            rate:0.9, delay:300,  risk:'高', cls:'risk-hi', travel:1500 },
   sleep: { name:'趴桌睡觉', sub:['补觉中'],               rate:1.0, delay:650,  risk:'高', cls:'risk-hi' },
   phone: { name:'玩手机', sub:['刷视频','看小说','打游戏'], rate:1.2, delay:700,  risk:'高', cls:'risk-hi' },
 };
-const ACT_KEYS = Object.keys(ACTS);
+const ACT_KEYS = Object.keys(ACTS);   // 传纸条已改为独立主动技能，不在自动轮换内
 const BUFFS = [
-  { id:'note',   name:'纸条高手',   price:10, desc:'下一节传纸条在途时间减半，纸条嗖地就到。' },
+  { id:'note',   name:'纸条高手',   price:10, desc:'下一节传纸条飞行时间减半、冷却减半，纸条嗖地就到。' },
   { id:'nap',    name:'趴桌补觉',   price:10, desc:'下一节趴桌睡觉收手延迟减半，抬头更快。' },
-  { id:'code',   name:'同桌的暗号', price:15, desc:'下一节同桌放风必触发，老师回头预警窗口 +0.5 秒。' },
+  { id:'code',   name:'同桌的暗号', price:15, desc:'下一节同桌放风持续 +3 秒（9 秒）、冷却减半。' },
   { id:'snack',  name:'小卖部辣条', price:15, desc:'兑换立即 +10 快乐值（不超上限），下一节吃零食收益翻倍。' },
   { id:'mult',   name:'倍数加速器', price:20, desc:'下一节连续摸鱼倍数涨速 +50%，更快拉满 ×5。' },
   { id:'safe',   name:'平安一节',   price:30, desc:'下一节没有巡堂、主任窗外脸和后门眼睛，只有老师正常回头。' },
@@ -598,23 +669,34 @@ const LOOT = [
   { name:'明星卡',   color:'#ffa726', intro:'夹在课本里当书签，翻到哪页都有动力。' },
 ];
 const TITLES8 = [
-  { id:'rookie',  name:'后排新秀',   color:'#7f9c5a', min:0,
+  { id:'rookie',  name:'后排新秀',   color:'#ccd4da', min:0,
     intro:'刚学会把手机藏进书里的萌新，老师一回头心跳就漏拍', cond:'完成任意一局' },
-  { id:'rep',     name:'摸鱼课代表', color:'#2e86ab', min:25,
+  { id:'rep',     name:'摸鱼课代表', color:'#a9d6f5', min:25,
     intro:'摸得理直气壮，还能顺手帮同桌望风', cond:'单局累计快乐值达到 25' },
-  { id:'king',    name:'后排之王',   color:'#e2703a', min:55,
+  { id:'king',    name:'后排之王',   color:'#f5bc2e', min:55,
     intro:'后排那片江山是他打下来的，闭着眼都知道老师几时回头', cond:'单局累计快乐值达到 55' },
-  { id:'thorn',   name:'主任的眼中钉', color:'#c62828', min:85,
+  { id:'thorn',   name:'主任的眼中钉', color:'#d92b2b', min:85,
     intro:'点名册上的常客，主任路过都要多看他两眼', cond:'单局累计快乐值达到 85' },
-  { id:'leaf',    name:'片叶不沾',   color:'#43a047',
+  { id:'leaf',    name:'片叶不沾',   color:'#5e35b1',
     intro:'一整天摸下来老师愣是一次没逮着，隐身术大成', cond:'一整天（5 节课）零警告通关' },
-  { id:'paper',   name:'纸条达人',   color:'#8e6bc8',
+  { id:'paper',   name:'纸条达人',   color:'#57c7b8',
     intro:'纸条经他手如入无人之境，半个班的秘密都过过他的桌角', cond:'单局内传纸条成功完成 5 次、且没有因传纸条被抓过' },
-  { id:'dodge',   name:'擦肩而过',   color:'#00897b',
+  { id:'dodge',   name:'擦肩而过',   color:'#35a852',
     intro:'主任的脸都贴窗上了，他还能面不改色把手机塞回书里', cond:'单局内成功躲开主任窗外脸或后门眼睛共 3 次' },
-  { id:'nearmiss', name:'就差三秒',  color:'#6d4c41',
+  { id:'nearmiss', name:'就差三秒',  color:'#f0603a',
     intro:'下课铃近在咫尺却倒在最后三秒，全班都替他惋惜', cond:'在某节课最后 3 秒内被抓满警告出局' },
 ];
+/* 头顶名牌配色：按获取难度由浅到深（bg 底色 / fg 文字 / bd 描边，浅色款用深字+深描边保可读） */
+const PLATE = {
+  rookie:  { bg:'#ccd4da', fg:'#3d4a53', bd:'#8d9aa3' },   // 银灰（最浅）
+  rep:     { bg:'#a9d6f5', fg:'#0f4c73', bd:'#5b9bc4' },   // 浅蓝
+  paper:   { bg:'#57c7b8', fg:'#073f38', bd:'#2a9688' },   // 青碧
+  dodge:   { bg:'#35a852', fg:'#ffffff', bd:'#22763a' },   // 翠绿
+  king:    { bg:'#f5bc2e', fg:'#6e4a00', bd:'#c78f0e' },   // 金黄
+  nearmiss:{ bg:'#f0603a', fg:'#ffffff', bd:'#c2431f' },   // 橙红
+  thorn:   { bg:'#d92b2b', fg:'#ffffff', bd:'#a31212' },   // 正红
+  leaf:    { bg:'#5e35b1', fg:'#ffffff', bd:'#3d1f7a' },   // 深紫（最深）
+};
 const RANKS = TITLES8.filter(t => t.min !== undefined);
 function rankTitleFor(total){ let r = RANKS[0]; for (const t of RANKS) if (total >= t.min) r = t; return r; }
 function titleName(id){ const t = TITLES8.find(t => t.id === id); return t ? t.name : ''; }
@@ -665,6 +747,8 @@ const sfx = {
   loot(){ tone(523, 0, .1, 'triangle', .12); tone(659, .09, .1, 'triangle', .12); tone(784, .18, .16, 'triangle', .12); },
   bell(){ tone(1046, 0, .22, 'sine', .14); tone(784, .24, .22, 'sine', .14); tone(1046, .48, .22, 'sine', .14); tone(784, .72, .4, 'sine', .14); },
   pop(){ tone(440, 0, .06, 'triangle', .09, 700); },
+  cough(){ tone(230, 0, .08, 'square', .07, 130); tone(230, .17, .08, 'square', .07, 130); },
+  whoosh(){ tone(480, 0, .2, 'triangle', .09, 1500); },
 };
 $('muteBtn').addEventListener('click', e => {
   e.stopPropagation(); muted = !muted;
@@ -694,6 +778,11 @@ const G = {
   /* 成就追踪 */
   noteDone:0, noteCaught:false, noteInFlight:false,
   eggDodges:0, lastCaughtAt:-1e18, capTip:false,
+  /* 同桌放风反馈 */
+  mateWarnActive:false, mateDodge:false,
+  /* 主动技能 */
+  noteCdUntil:0, noteDur:0, noteTarget:'',
+  lookoutUntil:0, lookoutCdUntil:0,
 };
 window.__moyu = G;
 
@@ -717,7 +806,7 @@ const el = {
   teacher:$('teacher'), badge:$('badge'), board:$('board'), chalk:$('chalk-main'),
   phone:$('phone'), phoneScr:$('phone-scr'), deskTop:$('desk-top'),
   playerHead:$('player-head'), deskmate:$('deskmate'), mateBubble:$('mate-bubble'),
-  npcBack:$('npc-back'), noteFly:$('note-fly'), banner:$('banner'), hurt:$('hurt'),
+  npcBack:$('npc-back'), noteFly:$('note-fly'), noteGhost1:$('note-ghost1'), noteGhost2:$('note-ghost2'), banner:$('banner'), hurt:$('hurt'),
   director:$('director'), doorEyes:$('doorEyes'),
   status:$('statusbar'), btn:$('toggleBtn'),
   capJoy:$('cap-joy'), capClass:$('cap-class'),
@@ -727,6 +816,25 @@ const el = {
 function banner(text, ms){
   el.banner.textContent = text; el.banner.classList.add('on');
   banner.until = G.now + (ms || 1600);
+}
+
+/* ---------- 头顶称号名牌 ---------- */
+function renderTitlePlate(){
+  const plate = $('title-plate');
+  const t = TITLES8.find(x => x.id === wornTitle);
+  if (!t || !unlockedTitles.has(t.id)){ plate.classList.remove('on'); return; }
+  const c = PLATE[t.id];
+  plate.textContent = t.name;
+  plate.style.background = c.bg; plate.style.color = c.fg; plate.style.borderColor = c.bd;
+  plate.classList.add('on');
+}
+
+/* ---------- 浮动小反馈 ---------- */
+let gainTipUntil = 0;
+function floatTip(text, ms){
+  const tip = $('gain-tip');
+  tip.textContent = text; tip.classList.add('on');
+  gainTipUntil = G.now + (ms || 1000);
 }
 
 /* ---------- 暴露判定 ---------- */
@@ -740,37 +848,110 @@ function isExposed(){
 }
 
 /* ---------- 活动 ---------- */
-const travelMs = () => Math.round(ACTS.note.travel * (G.buffs.note ? 0.5 : 1));
 function setActivity(key){
   G.act = key;
   const a = ACTS[key];
   G.actSub = pick(a.sub);
   G.actUntil = G.now + rand(3000, 5000);
-  if (key === 'note'){
-    G.noteLandAt = G.now + travelMs();
-    G.noteInFlight = true;
-    flyNote();
-  }
   if (key === 'chat') mateReact(pick(['嘘——','哈哈','真的假的？','快讲快讲']));
   renderActivity();
 }
-function flyNote(){
+function flyNote(targetEl){
   const scene = $('scene').getBoundingClientRect();
   const from = $('mydesk').getBoundingClientRect();
-  const to = $('npc-front').getBoundingClientRect();
-  const x1 = from.left - scene.left + from.width * .62, y1 = from.top - scene.top - 6;
-  const x2 = to.left - scene.left + to.width * .5,  y2 = to.top - scene.top + to.height * .55;
+  const to = targetEl.getBoundingClientRect();
+  const x1 = from.left - scene.left + from.width * .8, y1 = from.top - scene.top - 4;
+  const x2 = to.left - scene.left + to.width * .5,  y2 = to.top - scene.top + to.height * .35;
   const n = el.noteFly;
   n.style.display = 'block';
   n.dataset.x1 = x1; n.dataset.y1 = y1; n.dataset.x2 = x2; n.dataset.y2 = y2;
   n.dataset.t0 = G.now;
+  for (const g of [el.noteGhost1, el.noteGhost2]) g.style.display = 'block';
 }
-function mateReact(text, ms){
+
+/* ---------- 主动技能：传纸条 / 同桌放风 ---------- */
+const NOTE_FLY_MS = 1200, NOTE_CD_MS = 8000, LOOK_DUR_MS = 6000, LOOK_CD_MS = 15000;
+const noteFlyMs = () => Math.round(NOTE_FLY_MS * (G.buffs.note ? 0.5 : 1));
+const noteCdMs  = () => Math.round(NOTE_CD_MS  * (G.buffs.note ? 0.5 : 1));
+const lookDurMs = () => LOOK_DUR_MS + (G.buffs.code ? 3000 : 0);
+const lookCdMs  = () => Math.round(LOOK_CD_MS * (G.buffs.code ? 0.5 : 1));
+const NOTE_TARGETS = [['mate', () => $('deskmate')], ['front', () => $('npc-front')], ['back', () => $('npc-back')]];
+
+function castNote(){
+  if (G.phase !== 'class' || G.mode !== 'slack') return;          // 仅摸鱼状态可用
+  if (G.noteInFlight || G.now < G.noteCdUntil) return;            // 冷却中
+  if (G.now < G.caughtStareUntil) return;
+  const t = pick(NOTE_TARGETS);
+  G.noteTarget = t[0];
+  G.noteDur = noteFlyMs();
+  G.noteLandAt = G.now + G.noteDur;
+  G.noteInFlight = true;
+  G.noteCdUntil = G.now + noteCdMs();
+  flyNote(t[1]());
+  sfx.whoosh();
+  renderSkills();
+}
+function castLookout(){
+  if (G.phase !== 'class') return;
+  if (G.now < G.lookoutUntil || G.now < G.lookoutCdUntil) return; // 生效中/冷却中
+  G.lookoutUntil = G.now + lookDurMs();
+  G.lookoutCdUntil = G.lookoutUntil + lookCdMs();                  // 冷却从放风结束起算
+  mateReact('我盯着老师，你放心摸！', 1500, true);
+  sfx.pop();
+  renderSkills();
+}
+$('skill-note').addEventListener('click', e => { e.stopPropagation(); ac(); castNote(); });
+$('skill-look').addEventListener('click', e => { e.stopPropagation(); ac(); castLookout(); });
+
+let skillCache = '';
+function renderSkills(){
+  const n = G.now;
+  const inClass = G.phase === 'class';
+  // 传纸条
+  const nb = $('skill-note'), nst = nb.querySelector('.st'), nfill = nb.querySelector('.fill');
+  let nKey, nTxt = '', nFill = 100;
+  if (!inClass){ nKey = 'x'; nb.disabled = true; }
+  else if (G.noteInFlight){ nKey = 'fly'; nb.disabled = true; nTxt = '传递中…'; nFill = 100; }
+  else if (n < G.noteCdUntil){
+    const left = G.noteCdUntil - n, total = noteCdMs();
+    nKey = 'cd' + Math.ceil(left / 100); nb.disabled = true;
+    nTxt = '冷却 ' + Math.ceil(left / 1000) + 's'; nFill = Math.round((1 - left / total) * 100);
+  }
+  else if (G.mode !== 'slack'){ nKey = 'busy'; nb.disabled = true; nTxt = '摸鱼时可用'; }
+  else { nKey = 'rdy'; nb.disabled = false; nTxt = '就绪'; }
+  if (nKey !== skillCache.split('|')[0]){ nst.textContent = nTxt; }
+  nfill.style.width = nFill + '%';
+  // 同桌放风
+  const lb = $('skill-look'), lst = lb.querySelector('.st'), lfill = lb.querySelector('.fill');
+  let lKey, lTxt = '', lFill = 100;
+  if (!inClass){ lKey = 'x'; lb.disabled = true; }
+  else if (n < G.lookoutUntil){
+    const left = G.lookoutUntil - n;
+    lKey = 'on' + Math.ceil(left / 100); lb.disabled = true;
+    lTxt = '放风中 ' + Math.ceil(left / 1000) + 's'; lFill = Math.round(left / lookDurMs() * 100);
+  }
+  else if (n < G.lookoutCdUntil){
+    const left = G.lookoutCdUntil - n;
+    lKey = 'cd' + Math.ceil(left / 100); lb.disabled = true;
+    lTxt = '冷却 ' + Math.ceil(left / 1000) + 's'; lFill = Math.round((1 - left / lookCdMs()) * 100);
+  }
+  else { lKey = 'rdy'; lb.disabled = false; lTxt = '就绪'; }
+  if (lKey !== skillCache.split('|')[1]){ lst.textContent = lTxt; }
+  lfill.style.width = lFill + '%';
+  skillCache = (nKey || '') + '|' + (lKey || '');
+}
+function hideNotePieces(){
+  el.noteFly.style.display = 'none';
+  el.noteGhost1.style.display = 'none';
+  el.noteGhost2.style.display = 'none';
+}
+function mateReact(text, ms, lean){
   el.mateBubble.textContent = text;
   el.mateBubble.classList.add('on');
   mateBubbleUntil = G.now + (ms || 1300);
+  if (lean){ el.deskmate.classList.add('lean'); mateLeanUntil = mateBubbleUntil; }
 }
-let mateBubbleUntil = 0;
+let mateBubbleUntil = 0, mateLeanUntil = 0;
 
 /* ---------- 切换摸鱼/装忙 ---------- */
 function toggle(){
@@ -785,6 +966,7 @@ function toggle(){
     G.mode = 'hiding';
     G.hidingUntil = G.now + delay;
     if (G.noteLandAt > G.hidingUntil) G.hidingUntil = G.noteLandAt;
+    if (G.mateWarnActive) G.mateDodge = true;   // 听了放风才收手，躲开后给正反馈
     stopActivityVisual();
   } else {
     if (G.now < G.caughtStareUntil) return;   // 被盯着，强制装忙
@@ -817,7 +999,7 @@ function renderActivity(){
     if (G.act === 'snack') el.deskTop.classList.add('snacking');
     if (G.act === 'sleep') el.playerHead.classList.add('sleeping');
     if (G.act === 'chat') el.deskmate.classList.add('chatting');
-    if (G.act === 'note' && G.noteLandAt > G.now) extra = '（纸条还在路上，最危险！）';
+    if (G.noteInFlight) extra = ' <span class="risk-hi">纸条在路上…最危险！</span>';
     el.status.innerHTML = '正在：' + a.name + ' · ' + G.actSub + ' ｜ 风险<span class="' + a.cls + '">' + a.risk + '</span>' + extra;
   } else if (G.mode === 'hiding'){
     el.status.textContent = '收手中……藏好再说！';
@@ -836,21 +1018,30 @@ function teacherWrite(dur){
 function scheduleWarn(){
   // 决定真回头还是假动作
   const fake = Math.random() < 0.3;
-  const doWarn = () => {
-    T.state = fake ? 'fakewarn' : 'warn';
-    T.until = G.now + (fake ? 500 : (G.buffs.code ? 1300 : 800));   // 暗号增益：真回头预警窗口 +0.5 秒
-    el.badge.className = 'warn'; el.badge.textContent = '!';
-    el.teacher.className = '';
-    sfx.warn();
-  };
-  // 同桌放风：有暗号增益必触发；否则 35% 概率提前 450ms 咳嗽提示（仅真回头）
-  if (!fake && (G.buffs.code || Math.random() < 0.35)){
-    mateReact('咳咳！', 900);
-    T.state = 'prewarn'; T.until = G.now + 450;
-    T.pending = doWarn;
-  } else doWarn();
+  const lookout = G.now < G.lookoutUntil;
+  el.badge.className = 'warn'; el.badge.textContent = '!';
+  el.teacher.className = '';
+  sfx.warn();
+  if (lookout && fake){
+    // 放风中识破假动作：气泡直接点破，不咳嗽
+    mateReact('假的，别慌', 1300, true);
+    T.state = 'fakewarn'; T.until = G.now + 500;
+    return;
+  }
+  if (lookout && !fake){
+    // 放风中提前预警：同桌盯着老师，窗口提前到约 2 秒
+    mateReact('他要回头了！', 2150, true);
+    sfx.cough();
+    G.mateWarnActive = true;
+    T.state = 'warn'; T.until = G.now + 2000;
+    return;
+  }
+  // 非放风期间：原「!」逻辑（真回头 800ms 窗口，假动作不提示真假）
+  T.state = fake ? 'fakewarn' : 'warn';
+  T.until = G.now + (fake ? 500 : 800);
 }
 function teacherWatch(){
+  G.mateWarnActive = false;   // 老师已转身，放风窗口结束
   const patrol = !G.buffs.safe && G.classIdx >= 1 && Math.random() < 0.25;   // 平安一节：不巡堂
   T.state = patrol ? 'patrol' : 'watch';
   T.patrol = patrol;
@@ -865,7 +1056,6 @@ function teacherUpdate(){
   if (n < G.caughtStareUntil) return; // 盯人状态由 caught 流程控制
   switch (T.state){
     case 'write': if (n >= T.until) scheduleWarn(); break;
-    case 'prewarn': if (n >= T.until && T.pending){ const f = T.pending; T.pending = null; f(); } break;
     case 'warn': if (n >= T.until) teacherWatch(); break;
     case 'fakewarn': if (n >= T.until){ teacherWrite(rand(2200, 4200)); } break;
     case 'watch': case 'patrol':
@@ -928,7 +1118,7 @@ function backUpdate(){
 
 /* ---------- 被抓 ---------- */
 function caught(who){
-  const wasNote = G.act === 'note' || G.noteLandAt > G.now;
+  const wasNote = G.noteInFlight || G.noteLandAt > G.now;
   if (wasNote) G.noteCaught = true;   // 纸条达人资格作废
   G.lastCaughtAt = G.now;
   let saved = false;
@@ -937,7 +1127,8 @@ function caught(who){
   G.multT = 0;
   G.mode = 'busy'; G.act = null; G.noteInFlight = false;
   G.noteLandAt = 0;
-  el.noteFly.style.display = 'none';
+  G.mateWarnActive = false; G.mateDodge = false;
+  hideNotePieces();
   stopActivityVisual();
   G.caughtStareUntil = G.now + 3000;
   T.state = 'stare'; T.until = G.caughtStareUntil;
@@ -977,6 +1168,8 @@ function startDay(){
     buffs:{}, nextBuffs:null, eraserUsed:false, safeUntil:0,
     noteDone:0, noteCaught:false, noteInFlight:false,
     eggDodges:0, lastCaughtAt:-1e18, capTip:false, noteLandAt:0,
+    mateWarnActive:false, mateDodge:false,
+    noteCdUntil:0, noteDur:0, noteTarget:'', lookoutUntil:0, lookoutCdUntil:0,
   });
   $('ov-start').classList.remove('on');
   $('ov-result').classList.remove('on');
@@ -997,12 +1190,15 @@ function startClass(){
   backEventAt = Math.random() < 0.55 ? G.now + rand(5000, 14000) : 0;
   el.teacher.className = 'writing';
   $('ov-break').classList.remove('on');
-  banner('第 ' + (G.classIdx + 1) + ' 节 · ' + SUBJECTS[G.classIdx] + '，上课！', 1300);
+  banner('第 ' + (G.classIdx + 1) + ' 节 · ' + SUBJECTS[G.classIdx] + '，上课！' +
+    (G.buffs.safe ? '本节无巡查，安心摸！' : ''), 1300);
+  renderTitlePlate();
   renderActivity(); updateHUD();
 }
 function endClass(){
   sfx.bell();
   G.buffs = {};   // 本节增益到期
+  G.noteInFlight = false; G.noteLandAt = 0; hideNotePieces();
   const name = drawLoot();
   grantLoot(name);
   banner('下课！熬过一节，获得战利品：' + name, 2000);
@@ -1166,8 +1362,8 @@ function renderTitles(){
     const has = unlockedTitles.has(t.id);
     const worn = wornTitle === t.id;
     return '<div class="trow' + (has ? '' : ' locked') + '">' +
-      '<div class="tbadge" style="background:' + (has ? t.color : '#6f6355') + '">' + t.name[0] + '</div>' +
-      '<div class="tmain"><div class="tname">' + t.name +
+      '<div class="tbadge" style="background:' + (has ? t.color : '#6f6355') + ';color:' + (has ? PLATE[t.id].fg : '#fff') + '">' + t.name[0] + '</div>' +
+      '<div class="tmain"><div class="tname"' + (has ? ' style="color:' + PLATE[t.id].bd + '"' : '') + '>' + t.name +
         (worn ? ' <span class="worn-tag">佩戴中</span>' : '') +
         (has ? '' : ' <span class="lock-tag">未解锁</span>') + '</div>' +
       '<div class="tintro' + (has ? '' : ' dim') + '">' + t.intro + '</div>' +
@@ -1184,6 +1380,7 @@ $('titles-list').addEventListener('click', e => {
   sfx.pop();
   renderTitles();
   refreshStartBest();
+  renderTitlePlate();
   if (G.phase === 'over' && lastRankName){
     $('title-show').innerHTML = '本局称号：' + lastRankName +
       '<br><span style="font-size:13.5px;">佩戴中：「' + titleName(wornTitle) + '」</span>';
@@ -1209,6 +1406,7 @@ function refreshStartBest(){
   $('btn-titles1').textContent = '称号库（' + unlockedTitles.size + '/8）';
   $('btn-atlas1').textContent = '战利品图鉴（' + lootLit.size + '/12）';
   $('start-worn').textContent = wornTitle ? '佩戴称号：「' + titleName(wornTitle) + '」' : '';
+  renderTitlePlate();
   $('start-best').textContent = bestJoy > 0
     ? '历史最佳：' + bestJoy + ' 点快乐值' + (bestTitle ? ' · 最高称号「' + bestTitle + '」' : '') + ' · 图鉴 ' + lootLit.size + '/12'
     : '';
@@ -1223,8 +1421,21 @@ function updateHUD(){
   const cp = G.phase === 'class' ? Math.min(1, (G.now - G.classStart) / CLASS_MS) : (G.phase === 'break' || G.phase === 'over' ? 1 : 0);
   el.classbar.style.width = (cp * 100).toFixed(1) + '%';
   const mult = 1 + Math.min(4, G.multT / 3000);
-  el.multLabel.textContent = '摸鱼倍数 ×' + mult.toFixed(1);
+  el.multLabel.textContent = '摸鱼倍数 ×' + mult.toFixed(1) + (G.buffs.mult ? ' ↑' : '');
   el.multbar.style.width = ((mult - 1) / 4 * 100) + '%';
+  renderBuffTag();
+}
+
+/* 本节生效增益指示牌（有增益才显示） */
+let buffTagCache = '';
+function renderBuffTag(){
+  const ids = G.phase === 'class' ? Object.keys(G.buffs).filter(k => G.buffs[k]) : [];
+  const txt = ids.length ? '本节增益：' + ids.map(id => { const b = BUFFS.find(x => x.id === id); return b ? b.name : id; }).join('、') + ' 生效中' : '';
+  if (txt === buffTagCache) return;
+  buffTagCache = txt;
+  const tag = $('buff-tag');
+  tag.textContent = txt;
+  tag.classList.toggle('on', !!txt);
 }
 
 /* ---------- 主循环 ---------- */
@@ -1238,6 +1449,8 @@ function loop(ts){
 
   if (banner.until && n > banner.until){ el.banner.classList.remove('on'); banner.until = 0; }
   if (mateBubbleUntil && n > mateBubbleUntil){ el.mateBubble.classList.remove('on'); mateBubbleUntil = 0; }
+  if (mateLeanUntil && n > mateLeanUntil){ el.deskmate.classList.remove('lean'); mateLeanUntil = 0; }
+  if (gainTipUntil && n > gainTipUntil){ $('gain-tip').classList.remove('on'); gainTipUntil = 0; }
 
   if (G.phase === 'class'){
     // 快乐值与倍数（钱包封顶 100：满了不再涨，累计获得同步停增）
@@ -1255,21 +1468,38 @@ function loop(ts){
       if (n >= G.actUntil) setActivity(pick(ACT_KEYS.filter(k => k !== G.act)));
     }
     if (G.mode === 'hiding' && n >= G.hidingUntil && G.noteLandAt <= n){
-      G.mode = 'busy'; renderActivity();
+      G.mode = 'busy';
+      if (G.mateDodge){ G.mateDodge = false; floatTip('同桌：好险！', 1200); }
+      renderActivity();
     }
-    // 纸条动画
-    if (G.noteLandAt > n && G.act === 'note'){
-      const p = 1 - (G.noteLandAt - n) / travelMs();
+    // 纸条动画（弧线 + 残影轨迹，主动技能）
+    if (G.noteInFlight && G.noteLandAt > n){
       const d = el.noteFly.dataset;
-      el.noteFly.style.left = ( (+d.x1) + ((+d.x2) - (+d.x1)) * p ) + 'px';
-      el.noteFly.style.top = ( (+d.y1) + ((+d.y2) - (+d.y1)) * p - Math.sin(p * Math.PI) * 26 ) + 'px';
-    } else if (el.noteFly.style.display !== 'none' && G.act !== 'note'){
-      el.noteFly.style.display = 'none';
+      const placeNote = (node, p) => {
+        node.style.left = ( (+d.x1) + ((+d.x2) - (+d.x1)) * p ) + 'px';
+        node.style.top = ( (+d.y1) + ((+d.y2) - (+d.y1)) * p - Math.sin(p * Math.PI) * 30 ) + 'px';
+        node.style.transform = 'rotate(' + Math.round(p * 50 - 25) + 'deg)';
+      };
+      const p = 1 - (G.noteLandAt - n) / G.noteDur;
+      placeNote(el.noteFly, p);
+      placeNote(el.noteGhost1, Math.max(0, p - 0.09));
+      placeNote(el.noteGhost2, Math.max(0, p - 0.18));
+    } else if (!G.noteInFlight && el.noteFly.style.display !== 'none'){
+      hideNotePieces();
     }
-    if (G.noteLandAt && n >= G.noteLandAt && G.act === 'note'){
-      el.noteFly.style.display = 'none';
-      if (G.noteInFlight){ G.noteInFlight = false; G.noteDone++; }   // 一次传纸条成功完成
-      if (G.mode === 'hiding' && n >= G.hidingUntil){ G.mode = 'busy'; renderActivity(); }
+    if (G.noteInFlight && G.noteLandAt && n >= G.noteLandAt){
+      hideNotePieces();
+      G.noteInFlight = false; G.noteLandAt = 0; G.noteDone++;   // 主动传纸条成功送达
+      const mult = 1 + Math.min(4, G.multT / 3000);
+      const add = Math.min(4 * mult, Math.max(0, WALLET_CAP - G.joy));
+      G.joy += add; G.totalEarned += add;
+      floatTip('纸条送达 +' + Math.round(add), 1100);
+      if (G.noteTarget === 'mate') mateReact('收到啦！', 900);
+      if (G.mode === 'hiding' && n >= G.hidingUntil){
+        G.mode = 'busy';
+        if (G.mateDodge){ G.mateDodge = false; floatTip('同桌：好险！', 1200); }
+        renderActivity();
+      }
     }
     teacherUpdate();
     if (G.phase === 'class'){ eggUpdate(); backUpdate(); }
@@ -1281,6 +1511,7 @@ function loop(ts){
     if (Math.floor(n / 200) !== Math.floor((n - dt) / 200)) renderActivity();
   }
 
+  renderSkills();
   updateHUD();
 }
 requestAnimationFrame(loop);
