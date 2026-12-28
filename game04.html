@@ -1,0 +1,1290 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>上课摸鱼</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; }
+  body {
+    font-family:"PingFang SC","Microsoft YaHei",sans-serif;
+    background:#2b2118;
+    display:flex; justify-content:center;
+    color:#3a2a1a;
+    overflow:hidden;
+  }
+  #app {
+    width:100%; max-width:430px; height:100dvh;
+    display:flex; flex-direction:column;
+    background:#f7ead2;
+    position:relative;
+    overflow:hidden;
+  }
+
+  /* ---------- HUD ---------- */
+  #hud { padding:8px 10px 6px; background:#f7ead2; z-index:30; }
+  #capsules { display:flex; gap:6px; }
+  .cap {
+    flex:1; background:#175263; color:#eafcff; border-radius:999px;
+    font-size:12.5px; font-weight:700; text-align:center;
+    padding:6px 2px; white-space:nowrap; overflow:hidden;
+    box-shadow:0 2px 0 rgba(0,0,0,.18);
+  }
+  .cap.warn-cap { background:#5b3a29; }
+  .cap .dot { display:inline-block; width:9px; height:9px; border-radius:50%;
+    background:#7dd3e0; margin:0 1.5px; vertical-align:1px; }
+  .cap .dot.hit { background:#ff5252; }
+  #classbar-wrap { margin-top:6px; background:#e3d0ac; border-radius:999px; height:10px; overflow:hidden; }
+  #classbar { height:100%; width:0%; background:linear-gradient(90deg,#f2b138,#e2703a); border-radius:999px; transition:width .2s linear; }
+  #mult-row { display:flex; align-items:center; gap:8px; margin-top:6px; }
+  #mult-label { font-size:12px; font-weight:800; color:#b3541e; min-width:74px; }
+  #mult-wrap { flex:1; background:#e3d0ac; border-radius:999px; height:9px; overflow:hidden; }
+  #multbar { height:100%; width:0%; background:linear-gradient(90deg,#ffd23e,#ff7847); border-radius:999px; }
+  #muteBtn {
+    border:none; background:#175263; color:#eafcff; border-radius:999px;
+    font-size:11.5px; font-weight:700; padding:5px 10px; cursor:pointer;
+  }
+
+  /* ---------- 场景 ---------- */
+  #scene {
+    flex:1; position:relative; overflow:hidden;
+    background:linear-gradient(#ffe9bd 0%, #ffdf9e 55%, #d9a066 55.2%, #c98d54 100%);
+    min-height:0;
+  }
+  /* 黑板 */
+  #board {
+    position:absolute; top:4.5%; left:16%; width:56%; height:30%;
+    background:#2e5941; border:6px solid #8a5a33; border-radius:6px;
+    box-shadow:0 3px 0 rgba(0,0,0,.2);
+    color:#eafff2; padding:8px 10px;
+  }
+  #board .chalk { font-size:13px; letter-spacing:2px; opacity:.92; line-height:1.7; font-weight:600;}
+  #board .chalk.small { font-size:10.5px; opacity:.65; }
+  /* 窗 */
+  #window {
+    position:absolute; top:5%; left:2.5%; width:11.5%; height:27%;
+    background:#bfe6f5; border:4px solid #8a5a33; border-radius:4px; overflow:hidden;
+  }
+  #window:before, #window:after { content:""; position:absolute; background:#8a5a33; }
+  #window:before { left:50%; top:0; width:3px; height:100%; }
+  #window:after { top:50%; left:0; height:3px; width:100%; }
+  #director {
+    position:absolute; left:50%; top:54%; width:78%; aspect-ratio:1;
+    transform:translate(-50%,0) scale(.6); opacity:0; transition:opacity .45s, transform .45s;
+    background:#f2c094; border-radius:50%; z-index:3;
+  }
+  #director.on { opacity:1; transform:translate(-50%,0) scale(1); }
+  #director .eye { position:absolute; top:38%; width:16%; height:10%; background:#fff; border-radius:50%; }
+  #director .eye i { position:absolute; left:32%; top:25%; width:38%; height:52%; background:#222; border-radius:50%; }
+  #director .eye.l { left:20%; } #director .eye.r { right:20%; }
+  #director .glass { position:absolute; top:32%; width:34%; height:24%; border:2.5px solid #333; border-radius:6px; }
+  #director .glass.l { left:8%; } #director .glass.r { right:8%; }
+  #director .mouth { position:absolute; left:38%; bottom:16%; width:24%; height:5%; background:#8a4b2a; border-radius:3px; }
+  #director .hair { position:absolute; left:6%; top:-4%; width:88%; height:26%; background:#4a4a4a; border-radius:50% 50% 0 0; }
+  /* 后门 */
+  #door {
+    position:absolute; top:4%; right:2.5%; width:11%; height:33%;
+    background:#a06a3b; border:4px solid #7a4e26; border-radius:4px;
+  }
+  #doorGlass {
+    position:absolute; left:14%; top:7%; width:72%; height:38%;
+    background:#cfeef8; border:3px solid #7a4e26; border-radius:3px; overflow:hidden;
+  }
+  #doorEyes { position:absolute; left:0; top:32%; width:100%; text-align:center; opacity:0; transition:opacity .4s; }
+  #doorEyes.on { opacity:1; }
+  #doorEyes .de { display:inline-block; width:26%; height:12px; background:#fff; border-radius:50%; position:relative; margin:0 3%; }
+  #doorEyes .de i { position:absolute; left:34%; top:28%; width:34%; height:48%; background:#222; border-radius:50%; }
+  #door .knob { position:absolute; right:8%; top:56%; width:14%; aspect-ratio:1; background:#e8c33a; border-radius:50%; }
+
+  /* 老师 */
+  #teacher {
+    position:absolute; left:56%; top:13%; width:64px; height:118px;
+    transform:translateX(-50%);
+    transition:left 1.1s ease, top 1.1s ease;
+    z-index:6;
+  }
+  #teacher.patrol { left:44%; top:40%; }
+  #teacher .t-head {
+    position:absolute; left:50%; top:0; transform:translateX(-50%);
+    width:40px; height:40px; border-radius:50%;
+    background:#3a3a3a; /* 背对时看到后脑勺 */
+    border:3px solid #2c2c2c;
+  }
+  #teacher.front .t-head { background:#f2c094; }
+  #teacher .t-face { display:none; position:absolute; inset:0; }
+  #teacher.front .t-face { display:block; }
+  #teacher .t-face .eye { position:absolute; top:44%; width:7px; height:9px; background:#222; border-radius:50%; }
+  #teacher .t-face .eye.l { left:24%; } #teacher .t-face .eye.r { right:24%; }
+  #teacher .t-face .brow { position:absolute; top:32%; width:11px; height:3.5px; background:#222; border-radius:2px; }
+  #teacher .t-face .brow.l { left:19%; transform:rotate(18deg); }
+  #teacher .t-face .brow.r { right:19%; transform:rotate(-18deg); }
+  #teacher .t-face .mouth { position:absolute; left:50%; bottom:14%; transform:translateX(-50%); width:13px; height:5px; background:#8a4b2a; border-radius:3px; }
+  #teacher .t-body {
+    position:absolute; left:50%; bottom:0; transform:translateX(-50%);
+    width:52px; height:72px; background:#37474f; border-radius:14px 14px 6px 6px;
+  }
+  #teacher .t-arm {
+    position:absolute; right:-7px; top:52px; width:30px; height:8px;
+    background:#37474f; border-radius:5px; transform-origin:left center;
+  }
+  #teacher.writing .t-arm { animation:write .5s infinite alternate ease-in-out; }
+  @keyframes write { from { transform:rotate(-24deg);} to { transform:rotate(6deg);} }
+  #badge {
+    position:absolute; left:50%; top:-26px; transform:translateX(-50%) scale(0);
+    width:27px; height:27px; border-radius:50%; z-index:8;
+    display:flex; align-items:center; justify-content:center;
+    font-weight:900; font-size:17px; color:#fff;
+    transition:transform .15s;
+  }
+  #badge.warn { background:#f59e0b; transform:translateX(-50%) scale(1); box-shadow:0 0 0 4px rgba(245,158,11,.35); }
+  #badge.stare { background:#e53935; transform:translateX(-50%) scale(1.15); box-shadow:0 0 0 5px rgba(229,57,53,.3); }
+
+  /* 通用学生（NPC） */
+  .student { position:absolute; z-index:5; text-align:center; }
+  .student .s-head { width:30px; height:30px; border-radius:50%; background:#f2c094; border:2.5px solid #d99e63; margin:0 auto; position:relative; }
+  .student .s-head:before { content:""; position:absolute; left:8%; top:-9%; width:84%; height:42%; background:#4a3220; border-radius:50% 50% 0 0; }
+  .student .s-body { width:38px; height:26px; border-radius:10px 10px 4px 4px; margin:-3px auto 0; }
+  .mini-desk { width:74px; height:20px; background:#b57e46; border-radius:4px; margin:1px auto 0; box-shadow:0 3px 0 #8a5a33; position:relative; }
+  .mini-desk .paper { position:absolute; left:14px; top:3px; width:26px; height:13px; background:#fffbe9; border-radius:2px; }
+  .npc-label { font-size:10px; color:#7a5a34; font-weight:700; margin-top:2px; }
+  #npc-front { left:8%; top:44%; }
+  #npc-front .s-body { background:#5b8c5a; }
+  #npc-front .s-head { animation:note 1.1s infinite alternate ease-in-out; }
+  @keyframes note { from { transform:rotate(-4deg) translateY(0);} to { transform:rotate(3deg) translateY(2px);} }
+  #npc-back { right:5%; top:41%; }
+  #npc-back .s-body { background:#7e57c2; }
+  #npc-back .hisphone { position:absolute; right:-4px; top:22px; width:13px; height:20px; background:#263238; border-radius:3px; transform:rotate(18deg); display:none; }
+  #npc-back.slacking .hisphone { display:block; }
+  #npc-back.caught .s-head { background:#e8a09a; }
+
+  /* 玩家课桌 */
+  #mydesk {
+    position:absolute; left:50%; bottom:2.5%; transform:translateX(-50%);
+    width:78%; max-width:340px; z-index:7;
+  }
+  #player-head { text-align:center; margin-bottom:-8px; position:relative; z-index:2; }
+  #player-head .p-head {
+    display:inline-block; width:44px; height:44px; border-radius:50%;
+    background:#f2c094; border:3px solid #d99e63; position:relative;
+  }
+  #player-head .p-head:before { content:""; position:absolute; left:6%; top:-10%; width:88%; height:44%; background:#333; border-radius:50% 50% 0 0; }
+  #player-head.sleeping .p-head { transform:rotate(90deg) translateX(6px); }
+  #desk-top {
+    background:linear-gradient(#c98d54,#b57e46);
+    border:4px solid #8a5a33; border-radius:10px;
+    height:118px; position:relative;
+    box-shadow:0 6px 0 rgba(0,0,0,.22);
+    padding:8px;
+  }
+  /* 摊开的书 + 凹槽 + 手机 */
+  #book {
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:56%; height:82%;
+    display:flex; filter:drop-shadow(0 3px 2px rgba(0,0,0,.25));
+  }
+  .page {
+    flex:1; background:#fffdf4; position:relative;
+    border:2px solid #d8c9a3;
+  }
+  .page.l { border-radius:8px 2px 2px 8px; border-right:1px solid #e5d9b8; }
+  .page.r { border-radius:2px 8px 8px 2px; border-left:1px solid #e5d9b8; }
+  .page .line { height:4px; background:#d9d2bd; border-radius:2px; margin:9px 8px 0; }
+  #groove {
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:34%; height:88%;
+    background:#e8dcbc; border-radius:7px;
+    box-shadow:inset 0 3px 7px rgba(90,60,20,.55), inset 0 -1px 2px rgba(255,255,255,.6);
+    display:flex; align-items:center; justify-content:center;
+  }
+  #phone {
+    width:78%; height:88%; background:#14181d; border-radius:6px;
+    border:2px solid #000; position:relative; overflow:hidden;
+    transition:transform .25s;
+  }
+  #phone .scr {
+    position:absolute; inset:3px; border-radius:4px;
+    background:#232a33; color:#9fb4c8;
+    display:flex; align-items:center; justify-content:center;
+    font-size:10.5px; font-weight:800; text-align:center; padding:2px;
+    transition:background .2s, color .2s;
+  }
+  #phone.on .scr { background:linear-gradient(160deg,#7b2ff7,#f72fa7); color:#fff; }
+  #phone.on.novel .scr { background:#fdf6d8; color:#7a5a1e; }
+  #phone.on.game .scr { background:linear-gradient(160deg,#00b09b,#96c93d); color:#fff; }
+  /* 桌面杂物 */
+  .desk-item { position:absolute; font-size:10px; font-weight:700; color:#6b4a26; text-align:center; }
+  #item-book { left:3%; top:8%; width:17%; }
+  #item-book .ib { height:26px; background:#c0392b; border-radius:3px; border:2px solid #922b21; color:#ffe9a8; display:flex; align-items:center; justify-content:center; font-size:10px; }
+  #item-note { right:3%; top:6%; width:18%; }
+  #item-note .in { height:24px; background:#fffbe9; border:2px solid #d8c9a3; border-radius:3px; }
+  #item-note .in .line { height:3px; background:#c9d4e8; margin:4px 4px 0; border-radius:2px; }
+  #item-pen { left:5%; bottom:7%; }
+  #item-pen .pen { width:44px; height:6px; background:#2471a3; border-radius:3px; transform:rotate(-18deg); }
+  #item-eraser { right:6%; bottom:9%; }
+  #item-eraser .er { width:20px; height:11px; background:#f5a3c0; border:2px solid #d8709c; border-radius:3px; }
+  #item-snack { left:44%; bottom:4%; display:none; }
+  #item-snack .sn { width:30px; height:16px; background:#e67e22; border:2px solid #b95f0e; border-radius:4px; color:#fff; font-size:8.5px; display:flex; align-items:center; justify-content:center; }
+  #desk-top.snacking #item-snack { display:block; }
+
+  /* 同桌 */
+  #deskmate { position:absolute; right:0.5%; bottom:23%; z-index:6; width:86px; text-align:center; }
+  #deskmate .s-head { width:34px; height:34px; }
+  #deskmate .s-head:before { content:""; position:absolute; left:8%; top:-9%; width:84%; height:42%; background:#263238; border-radius:50% 50% 0 0; }
+  #deskmate .s-body { background:#2e86ab; width:44px; height:30px; }
+  #deskmate .mini-desk { width:86px; }
+  #mate-bubble {
+    position:absolute; left:50%; top:-30px; transform:translateX(-50%) scale(0);
+    background:#fff; border:2px solid #2e86ab; color:#175263; border-radius:10px;
+    font-size:11px; font-weight:800; padding:2px 8px; white-space:nowrap;
+    transition:transform .18s; z-index:9;
+  }
+  #mate-bubble.on { transform:translateX(-50%) scale(1); }
+  #deskmate.chatting .s-head { animation:note .6s infinite alternate ease-in-out; }
+
+  /* 传纸条 */
+  #note-fly {
+    position:absolute; width:26px; height:17px; background:#fffbe9;
+    border:2px solid #d8c9a3; border-radius:3px; z-index:9;
+    display:none; box-shadow:0 2px 3px rgba(0,0,0,.25);
+  }
+
+  /* 横幅提示 */
+  #banner {
+    position:absolute; left:50%; top:37%; transform:translate(-50%,-50%) scale(.85);
+    background:rgba(38,28,16,.92); color:#ffe9a8; z-index:20;
+    font-size:15px; font-weight:900; padding:10px 16px; border-radius:12px;
+    opacity:0; pointer-events:none; transition:opacity .2s, transform .2s;
+    text-align:center; max-width:88%; line-height:1.45;
+  }
+  #banner.on { opacity:1; transform:translate(-50%,-50%) scale(1); }
+  #hurt { position:absolute; inset:0; background:radial-gradient(transparent 55%, rgba(229,57,53,.5)); opacity:0; pointer-events:none; transition:opacity .15s; z-index:15; }
+  #hurt.on { opacity:1; }
+
+  /* ---------- 状态条与按钮 ---------- */
+  #statusbar {
+    padding:7px 12px; font-size:13.5px; font-weight:800; color:#6b4a26;
+    background:#f7ead2; text-align:center; min-height:36px;
+  }
+  #statusbar .risk-hi { color:#d32f2f; } #statusbar .risk-mid { color:#e07b00; } #statusbar .risk-lo { color:#4c9a4c; }
+  #toggleBtn {
+    margin:0 12px 12px; border:none; border-radius:16px; cursor:pointer;
+    font-size:19px; font-weight:900; padding:15px 0; letter-spacing:2px;
+    background:#2e9e5b; color:#fff; box-shadow:0 4px 0 #1e6e3e;
+    transition:background .15s, box-shadow .1s, transform .05s;
+  }
+  #toggleBtn:active { transform:translateY(2px); box-shadow:0 2px 0 #1e6e3e; }
+  #toggleBtn.busy-mode { background:#e2703a; box-shadow:0 4px 0 #a34d22; }
+  #toggleBtn:disabled { background:#9a8b78; box-shadow:0 4px 0 #6f6355; }
+
+  /* ---------- 覆盖层（开始/课间/结算/图鉴/称号库） ---------- */
+  .overlay {
+    position:absolute; inset:0; z-index:40; display:none;
+    background:rgba(43,30,16,.88); color:#fdf3dd;
+    flex-direction:column; align-items:center; justify-content:center;
+    padding:22px 20px; text-align:center; overflow-y:auto;
+    touch-action:pan-y;
+  }
+  .overlay.on { display:flex; }
+  .overlay.top { justify-content:flex-start; }
+  .overlay h1 { font-size:34px; letter-spacing:4px; color:#ffd23e; margin-bottom:6px; text-shadow:0 3px 0 rgba(0,0,0,.35); }
+  .overlay h2 { font-size:24px; letter-spacing:2px; color:#ffd23e; margin-bottom:10px; }
+  .overlay p { font-size:13.5px; line-height:1.75; color:#f3e5c8; }
+  .overlay p b { color:#ffd23e; }
+  .big-btn {
+    margin-top:16px; border:none; border-radius:14px; cursor:pointer;
+    background:#ffd23e; color:#5b3a00; font-size:18px; font-weight:900;
+    padding:13px 34px; letter-spacing:2px; box-shadow:0 4px 0 #c79a12;
+  }
+  .big-btn:active { transform:translateY(2px); box-shadow:0 2px 0 #c79a12; }
+  .ghost-btn {
+    margin-top:10px; border:2px solid #ffd23e; background:transparent; color:#ffd23e;
+    border-radius:12px; cursor:pointer; font-size:14px; font-weight:800; padding:9px 22px;
+  }
+  .lib-row { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  .lib-row .ghost-btn { margin-top:12px; padding:9px 14px; font-size:13.5px; }
+  #start-worn { margin-top:10px; font-size:13px; color:#ff9d5c; font-weight:800; min-height:0; }
+  .cards { display:flex; flex-direction:column; gap:10px; width:100%; max-width:330px; margin-top:12px; }
+  .card {
+    background:#fdf3dd; color:#3a2a1a; border-radius:14px; padding:12px 14px;
+    text-align:left; border:3px solid transparent;
+    box-shadow:0 3px 0 rgba(0,0,0,.3);
+  }
+  .card .ct { font-size:16px; font-weight:900; margin-bottom:3px; }
+  .card .cd { font-size:12.5px; color:#7a5a34; line-height:1.5; }
+  /* 课间兑换卡 */
+  .buff-card.disabled { opacity:.55; }
+  .buff-card .price { color:#b3541e; font-size:13px; margin-left:6px; }
+  .pay-row { display:flex; gap:8px; flex-wrap:wrap; margin-top:9px; align-items:center; }
+  .pay-btn {
+    border:none; border-radius:9px; padding:8px 12px; cursor:pointer;
+    font-weight:800; font-size:12.5px; background:#2e9e5b; color:#fff;
+    box-shadow:0 3px 0 #1e6e3e;
+  }
+  .pay-btn:active { transform:translateY(2px); box-shadow:0 1px 0 #1e6e3e; }
+  .pay-btn.alt { background:#b57e46; box-shadow:0 3px 0 #8a5a33; }
+  .pay-btn.alt:active { box-shadow:0 1px 0 #8a5a33; }
+  .short-note { color:#d32f2f; font-size:12.5px; font-weight:800; }
+  #break-wallet { background:rgba(255,255,255,.09); border-radius:10px; padding:8px 14px; }
+  .stat-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; width:100%; max-width:330px; margin-top:10px; }
+  .stat-cell { background:rgba(255,255,255,.09); border-radius:12px; padding:9px 6px; }
+  .stat-cell .v { font-size:19px; font-weight:900; color:#ffd23e; }
+  .stat-cell .k { font-size:11.5px; color:#d9c9a8; margin-top:2px; }
+  #title-show { font-size:19px; font-weight:900; color:#ff9d5c; margin-top:10px; letter-spacing:1px; line-height:1.5; }
+  #nearmiss { display:none; background:#e53935; color:#fff; font-weight:900; border-radius:10px; padding:7px 14px; margin-top:10px; font-size:15px; }
+  #loot-row, #new-titles { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin-top:10px; max-width:340px; }
+  .loot-chip { background:#fff3c9; color:#7a4d00; border-radius:999px; font-size:12px; font-weight:800; padding:4px 11px; }
+  .loot-chip.new { background:#ffd23e; color:#8a2b00; box-shadow:0 0 0 2px rgba(255,210,62,.45); }
+  #challenge {
+    margin-top:12px; background:rgba(255,255,255,.1); border-radius:10px;
+    padding:9px 12px; font-size:13px; line-height:1.6; max-width:340px;
+  }
+  /* 图鉴 */
+  #atlas-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; width:100%; max-width:340px; margin-top:12px; }
+  .atlas-cell { background:rgba(255,255,255,.09); border-radius:12px; padding:12px 4px 9px; cursor:pointer; }
+  .atlas-cell .ic { width:36px; height:36px; margin:0 auto 5px; border-radius:9px; }
+  .atlas-cell .nm { font-size:12px; font-weight:800; }
+  .atlas-cell .sub { font-size:10.5px; color:#d9c9a8; margin-top:2px; }
+  .atlas-cell.locked { opacity:.45; }
+  .atlas-cell.locked .nm { color:#bfae8d; }
+  #loot-detail {
+    display:none; width:100%; max-width:340px; margin-top:12px;
+    background:#fdf3dd; color:#3a2a1a; border-radius:14px; padding:13px 15px; text-align:left;
+    box-shadow:0 3px 0 rgba(0,0,0,.3);
+  }
+  #loot-detail.on { display:block; }
+  #loot-detail .ld-name { font-size:16px; font-weight:900; margin-bottom:4px; }
+  #loot-detail .ld-intro { font-size:13px; line-height:1.6; color:#5b4630; }
+  #loot-detail .ld-meta { font-size:11.5px; color:#97794e; margin-top:6px; }
+  /* 称号库 */
+  #titles-list { max-width:350px; }
+  .trow {
+    display:flex; gap:10px; align-items:center; background:#fdf3dd; color:#3a2a1a;
+    border-radius:14px; padding:11px 12px; text-align:left;
+    box-shadow:0 3px 0 rgba(0,0,0,.3);
+  }
+  .trow.locked { opacity:.72; }
+  .tbadge {
+    flex:none; width:40px; height:40px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    color:#fff; font-size:18px; font-weight:900;
+    box-shadow:inset 0 -3px 0 rgba(0,0,0,.22);
+  }
+  .tmain { flex:1; min-width:0; }
+  .tname { font-size:15.5px; font-weight:900; }
+  .tintro { font-size:12.5px; color:#5b4630; line-height:1.55; margin-top:2px; }
+  .tintro.dim { color:#a08b6a; }
+  .tcond { font-size:11.5px; color:#97794e; margin-top:3px; line-height:1.5; }
+  .worn-tag { background:#e2703a; color:#fff; font-size:10.5px; border-radius:999px; padding:2px 8px; vertical-align:2px; }
+  .lock-tag { background:#8a7a63; color:#fff; font-size:10.5px; border-radius:999px; padding:2px 8px; vertical-align:2px; }
+  .wear-btn {
+    flex:none; border:none; border-radius:9px; padding:8px 13px; cursor:pointer;
+    background:#e2703a; color:#fff; font-weight:800; font-size:12.5px;
+    box-shadow:0 3px 0 #a34d22;
+  }
+  .wear-btn:active { transform:translateY(2px); box-shadow:0 1px 0 #a34d22; }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- HUD -->
+  <div id="hud">
+    <div id="capsules">
+      <div class="cap" id="cap-joy">快乐值 0/100</div>
+      <div class="cap" id="cap-class">第 1 节 · 语文</div>
+      <div class="cap warn-cap" id="cap-warn">警告 <span class="dot" id="d1"></span><span class="dot" id="d2"></span><span class="dot" id="d3"></span></div>
+    </div>
+    <div id="classbar-wrap"><div id="classbar"></div></div>
+    <div id="mult-row">
+      <div id="mult-label">摸鱼倍数 ×1.0</div>
+      <div id="mult-wrap"><div id="multbar"></div></div>
+      <button id="muteBtn">音效 开</button>
+    </div>
+  </div>
+
+  <!-- 场景 -->
+  <div id="scene">
+    <div id="board">
+      <div class="chalk" id="chalk-main">之乎者也 · 认真听讲</div>
+      <div class="chalk small">—— 老师在写板书 ——</div>
+    </div>
+    <div id="window">
+      <div id="director">
+        <div class="hair"></div>
+        <div class="glass l"></div><div class="glass r"></div>
+        <div class="eye l"><i></i></div><div class="eye r"><i></i></div>
+        <div class="mouth"></div>
+      </div>
+    </div>
+    <div id="door">
+      <div id="doorGlass"><div id="doorEyes"><span class="de"><i></i></span><span class="de"><i></i></span></div></div>
+      <div class="knob"></div>
+    </div>
+
+    <div id="teacher" class="writing">
+      <div id="badge"></div>
+      <div class="t-head"><div class="t-face">
+        <div class="brow l"></div><div class="brow r"></div>
+        <div class="eye l"></div><div class="eye r"></div>
+        <div class="mouth"></div>
+      </div></div>
+      <div class="t-body"></div>
+      <div class="t-arm"></div>
+    </div>
+
+    <div class="student" id="npc-front">
+      <div class="s-head"></div><div class="s-body"></div>
+      <div class="mini-desk"><div class="paper"></div></div>
+      <div class="npc-label">前排学霸</div>
+    </div>
+    <div class="student" id="npc-back">
+      <div class="s-head"></div><div class="s-body"></div>
+      <div class="hisphone"></div>
+      <div class="mini-desk"><div class="paper"></div></div>
+      <div class="npc-label">后排同学</div>
+    </div>
+
+    <div id="deskmate">
+      <div id="mate-bubble">咳咳！</div>
+      <div class="s-head" style="width:34px;height:34px;border-radius:50%;background:#f2c094;border:2.5px solid #d99e63;margin:0 auto;position:relative;"></div>
+      <div class="s-body" style="background:#2e86ab;"></div>
+      <div class="mini-desk"><div class="paper"></div></div>
+      <div class="npc-label">同桌</div>
+    </div>
+
+    <div id="mydesk">
+      <div id="player-head"><span class="p-head"></span></div>
+      <div id="desk-top">
+        <div class="desk-item" id="item-book"><div class="ib">语文</div></div>
+        <div class="desk-item" id="item-note"><div class="in"><div class="line"></div><div class="line"></div><div class="line"></div></div></div>
+        <div class="desk-item" id="item-pen"><div class="pen"></div></div>
+        <div class="desk-item" id="item-eraser"><div class="er"></div></div>
+        <div class="desk-item" id="item-snack"><div class="sn">辣条</div></div>
+        <div id="book">
+          <div class="page l"><div class="line"></div><div class="line"></div><div class="line"></div><div class="line"></div></div>
+          <div class="page r"><div class="line"></div><div class="line"></div><div class="line"></div><div class="line"></div></div>
+          <div id="groove"><div id="phone"><div class="scr" id="phone-scr">手机待机</div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="note-fly"></div>
+    <div id="hurt"></div>
+    <div id="banner"></div>
+  </div>
+
+  <div id="statusbar">点下面的按钮，趁老师写板书开始摸鱼！</div>
+  <button id="toggleBtn">开始摸鱼</button>
+
+  <!-- 开始页 -->
+  <div class="overlay on" id="ov-start">
+    <h1>上课摸鱼</h1>
+    <p>书里挖个槽，手机藏得好。<br>
+    点屏幕在 <b>摸鱼</b> 和 <b>装忙学习</b> 之间切换，<br>
+    摸鱼攒快乐值，连摸涨倍数，最高 ×5！<br>
+    快乐值钱包最多存 <b>100</b> 点，满了就不再涨，记得课间花掉。<br>
+    老师头顶冒 <b>「!」</b> 就是要回头了，赶紧装忙；<br>
+    越赚钱的活动收手越慢，别贪。<br>
+    <b>警告满 3 次就被叫家长</b>，熬完 5 节课就赢！<br>
+    熬过一节得一件小卖部战利品；课间小卖部里，<br>
+    增益要用快乐值或战利品兑换，只对下一节有效。</p>
+    <button class="big-btn" id="btn-start">开始上课</button>
+    <div class="lib-row">
+      <button class="ghost-btn" id="btn-titles0">称号库（0/8）</button>
+      <button class="ghost-btn" id="btn-atlas0">战利品图鉴（0/12）</button>
+    </div>
+    <p id="start-worn"></p>
+    <p style="margin-top:6px;font-size:12px;" id="start-best"></p>
+  </div>
+
+  <!-- 课间小卖部（暂停兑换） -->
+  <div class="overlay top" id="ov-break">
+    <h2>课间小卖部</h2>
+    <p id="break-wallet">快乐值余额 0 / 100｜战利品库存共 0 件</p>
+    <p>下课啦，游戏暂停中。挑 <b>一个</b> 增益带进下一节<br>（每个课间最多兑换 1 个），买不起就去下节课挣。</p>
+    <div class="cards" id="buff-list"></div>
+    <button class="big-btn" id="btn-skip-break">直接上课，去挣快乐值</button>
+  </div>
+
+  <!-- 结算 -->
+  <div class="overlay top" id="ov-result">
+    <h2 id="res-title">放学啦！</h2>
+    <div id="nearmiss">就差 3 秒就下课了！</div>
+    <div id="title-show"></div>
+    <div id="new-titles"></div>
+    <div class="stat-grid">
+      <div class="stat-cell"><div class="v" id="res-total">0</div><div class="k">本局累计获得</div></div>
+      <div class="stat-cell"><div class="v" id="res-wallet">0</div><div class="k">钱包余额</div></div>
+      <div class="stat-cell"><div class="v" id="res-slack">0 秒</div><div class="k">一共摸了</div></div>
+      <div class="stat-cell"><div class="v" id="res-class">第 1 节</div><div class="k">熬到</div></div>
+      <div class="stat-cell"><div class="v" id="res-warn">0 次</div><div class="k">被警告</div></div>
+    </div>
+    <div id="loot-row"></div>
+    <div id="challenge"></div>
+    <button class="big-btn" id="btn-copy">复制挑战文案</button>
+    <button class="big-btn" id="btn-again" style="background:#2e9e5b;color:#fff;box-shadow:0 4px 0 #1e6e3e;">再来一天</button>
+    <div class="lib-row">
+      <button class="ghost-btn" id="btn-titles1">称号库（0/8）</button>
+      <button class="ghost-btn" id="btn-atlas1">战利品图鉴（0/12）</button>
+    </div>
+  </div>
+
+  <!-- 图鉴 -->
+  <div class="overlay top" id="ov-atlas">
+    <h2>小卖部战利品图鉴</h2>
+    <p id="atlas-info"></p>
+    <div id="atlas-grid"></div>
+    <div id="loot-detail"></div>
+    <button class="big-btn" id="btn-atlas-back">返回</button>
+  </div>
+
+  <!-- 称号库 -->
+  <div class="overlay top" id="ov-titles">
+    <h2>称号库</h2>
+    <p id="titles-info"></p>
+    <div class="cards" id="titles-list"></div>
+    <button class="big-btn" id="btn-titles-back">返回</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ============================================================
+   BGM 挂载点（预留）：用户提供音频后，在此处接入循环播放：
+   const BGM = new Audio(''); BGM.loop = true;
+   在 startDay() 里 BGM.play()，在 endDay() 里 BGM.pause()。
+   ============================================================ */
+
+const $ = id => document.getElementById(id);
+const SPD = Math.max(1, parseFloat(new URLSearchParams(location.search).get('spd')) || 1);
+const rand = (a,b) => a + Math.random()*(b-a);
+const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+
+/* ---------- 数据 ---------- */
+const SUBJECTS = ['语文','数学','英语','物理','自习'];
+const CHALK = ['之乎者也 · 认真听讲','∫ dx = 考试重点','Reading makes you…','F = ma ，记住了','自习 · 保持安静'];
+const CLASS_MS = 20000;
+const WALLET_CAP = 100, ITEM_VALUE = 15;
+const ACTS = {
+  chat:  { name:'和同桌说小话', sub:['聊八卦','对答案'],   rate:0.4, delay:250,  risk:'低', cls:'risk-lo' },
+  snack: { name:'吃零食',   sub:['偷吃辣条','嗑瓜子'],     rate:0.6, delay:400,  risk:'中', cls:'risk-mid' },
+  novel: { name:'偷看小说', sub:['藏在课本下'],            rate:0.7, delay:500,  risk:'中', cls:'risk-mid' },
+  note:  { name:'传纸条',   sub:['纸条传递中'],            rate:0.9, delay:300,  risk:'高', cls:'risk-hi', travel:1500 },
+  sleep: { name:'趴桌睡觉', sub:['补觉中'],               rate:1.0, delay:650,  risk:'高', cls:'risk-hi' },
+  phone: { name:'玩手机', sub:['刷视频','看小说','打游戏'], rate:1.2, delay:700,  risk:'高', cls:'risk-hi' },
+};
+const ACT_KEYS = Object.keys(ACTS);
+const BUFFS = [
+  { id:'note',   name:'纸条高手',   price:10, desc:'下一节传纸条在途时间减半，纸条嗖地就到。' },
+  { id:'nap',    name:'趴桌补觉',   price:10, desc:'下一节趴桌睡觉收手延迟减半，抬头更快。' },
+  { id:'code',   name:'同桌的暗号', price:15, desc:'下一节同桌放风必触发，老师回头预警窗口 +0.5 秒。' },
+  { id:'snack',  name:'小卖部辣条', price:15, desc:'兑换立即 +10 快乐值（不超上限），下一节吃零食收益翻倍。' },
+  { id:'mult',   name:'倍数加速器', price:20, desc:'下一节连续摸鱼倍数涨速 +50%，更快拉满 ×5。' },
+  { id:'safe',   name:'平安一节',   price:30, desc:'下一节没有巡堂、主任窗外脸和后门眼睛，只有老师正常回头。' },
+  { id:'eraser', name:'橡皮擦掩护', price:40, desc:'下一节第一次被抓不计警告，关键时刻擦掉一次。' },
+];
+const LOOT = [
+  { name:'辣条',     color:'#e74c3c', intro:'五毛钱一包的快乐源泉，辣得嘶哈嘶哈还停不下嘴。' },
+  { name:'干脆面',   color:'#e67e22', intro:'先捏碎再撒粉，捏面声是课间最动听的白噪音。' },
+  { name:'玻璃弹珠', color:'#29b6f6', intro:'裤兜里叮当响的硬通货，赢一颗能高兴一整天。' },
+  { name:'贴纸',     color:'#ab47bc', intro:'贴在文具盒上就是勋章，闪粉的更是传家宝。' },
+  { name:'游戏王卡', color:'#5c6bc0', intro:'召唤它的时候，整个后排都屏住了呼吸。' },
+  { name:'跳跳糖',   color:'#ec407a', intro:'倒进嘴里噼里啪啦，舌尖开了一场小型演唱会。' },
+  { name:'棒棒糖',   color:'#f48fb1', intro:'含着上课最提神，就是被老师点名时藏哪儿都烫手。' },
+  { name:'橡皮大王', color:'#ba68c8', intro:'一整块能用一学期，谁借谁是过命的交情。' },
+  { name:'四驱车',   color:'#26a69a', intro:'装上龙头凤尾，放学走廊就是秋名山。' },
+  { name:'悠悠球',   color:'#66bb6a', intro:'会发光的那款一出手，全班都想拜师。' },
+  { name:'沙包',     color:'#8d6e63', intro:'缝得歪歪扭扭，却能承包整个课间十分钟。' },
+  { name:'明星卡',   color:'#ffa726', intro:'夹在课本里当书签，翻到哪页都有动力。' },
+];
+const TITLES8 = [
+  { id:'rookie',  name:'后排新秀',   color:'#7f9c5a', min:0,
+    intro:'刚学会把手机藏进书里的萌新，老师一回头心跳就漏拍', cond:'完成任意一局' },
+  { id:'rep',     name:'摸鱼课代表', color:'#2e86ab', min:25,
+    intro:'摸得理直气壮，还能顺手帮同桌望风', cond:'单局累计快乐值达到 25' },
+  { id:'king',    name:'后排之王',   color:'#e2703a', min:55,
+    intro:'后排那片江山是他打下来的，闭着眼都知道老师几时回头', cond:'单局累计快乐值达到 55' },
+  { id:'thorn',   name:'主任的眼中钉', color:'#c62828', min:85,
+    intro:'点名册上的常客，主任路过都要多看他两眼', cond:'单局累计快乐值达到 85' },
+  { id:'leaf',    name:'片叶不沾',   color:'#43a047',
+    intro:'一整天摸下来老师愣是一次没逮着，隐身术大成', cond:'一整天（5 节课）零警告通关' },
+  { id:'paper',   name:'纸条达人',   color:'#8e6bc8',
+    intro:'纸条经他手如入无人之境，半个班的秘密都过过他的桌角', cond:'单局内传纸条成功完成 5 次、且没有因传纸条被抓过' },
+  { id:'dodge',   name:'擦肩而过',   color:'#00897b',
+    intro:'主任的脸都贴窗上了，他还能面不改色把手机塞回书里', cond:'单局内成功躲开主任窗外脸或后门眼睛共 3 次' },
+  { id:'nearmiss', name:'就差三秒',  color:'#6d4c41',
+    intro:'下课铃近在咫尺却倒在最后三秒，全班都替他惋惜', cond:'在某节课最后 3 秒内被抓满警告出局' },
+];
+const RANKS = TITLES8.filter(t => t.min !== undefined);
+function rankTitleFor(total){ let r = RANKS[0]; for (const t of RANKS) if (total >= t.min) r = t; return r; }
+function titleName(id){ const t = TITLES8.find(t => t.id === id); return t ? t.name : ''; }
+
+/* ---------- 存档 ---------- */
+const store = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} },
+};
+/* 战利品：点亮（曾经拥有）与库存（当前可花）分离 */
+let lootLit = new Set(store.get('moyuLootLit', null) || store.get('moyuLoot', []));
+let lootStock = store.get('moyuLootStock', null);
+if (!lootStock || typeof lootStock !== 'object'){
+  lootStock = {};
+  lootLit.forEach(n => { lootStock[n] = (lootStock[n] || 0) + 1; }); /* 旧存档迁移：已点亮各给 1 件库存 */
+}
+function saveLoot(){ store.set('moyuLootLit', [...lootLit]); store.set('moyuLootStock', lootStock); }
+saveLoot();
+function totalStock(){ return Object.values(lootStock).reduce((a,b) => a + (b || 0), 0); }
+function deductStock(k){
+  for (const n of Object.keys(lootStock)){
+    while (k > 0 && lootStock[n] > 0){ lootStock[n]--; k--; }
+    if (k <= 0) break;
+  }
+  saveLoot();
+}
+let unlockedTitles = new Set(store.get('moyuTitles', []));
+let wornTitle = store.get('moyuWornTitle', '');
+let bestJoy = store.get('moyuBest', 0);
+let bestTitle = store.get('moyuBestTitle', '');
+
+/* ---------- 音效（WebAudio 合成） ---------- */
+let AC = null, muted = false;
+function ac(){ if (!AC) { try { AC = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){} } if (AC && AC.state==='suspended') AC.resume(); return AC; }
+function tone(freq, t0, dur, type, vol, slideTo){
+  if (muted) return; const c = ac(); if (!c) return;
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(freq, c.currentTime + t0);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, c.currentTime + t0 + dur);
+  g.gain.setValueAtTime(vol || .12, c.currentTime + t0);
+  g.gain.exponentialRampToValueAtTime(.001, c.currentTime + t0 + dur);
+  o.connect(g); g.connect(c.destination); o.start(c.currentTime + t0); o.stop(c.currentTime + t0 + dur + .02);
+}
+const sfx = {
+  click(){ tone(660, 0, .07, 'triangle', .1); },
+  warn(){ tone(880, 0, .1, 'square', .07); tone(880, .13, .1, 'square', .07); },
+  caught(){ tone(320, 0, .35, 'sawtooth', .12, 110); tone(180, .05, .4, 'sawtooth', .1, 70); },
+  loot(){ tone(523, 0, .1, 'triangle', .12); tone(659, .09, .1, 'triangle', .12); tone(784, .18, .16, 'triangle', .12); },
+  bell(){ tone(1046, 0, .22, 'sine', .14); tone(784, .24, .22, 'sine', .14); tone(1046, .48, .22, 'sine', .14); tone(784, .72, .4, 'sine', .14); },
+  pop(){ tone(440, 0, .06, 'triangle', .09, 700); },
+};
+$('muteBtn').addEventListener('click', e => {
+  e.stopPropagation(); muted = !muted;
+  $('muteBtn').textContent = muted ? '音效 关' : '音效 开';
+  if (!muted) sfx.click();
+});
+
+/* ---------- 游戏状态 ---------- */
+const G = {
+  phase:'start',           // start | class | break | over
+  now:0, lastTs:0,
+  classIdx:0, classStart:0, classEnd:0,
+  joy:0,                   // 钱包余额（上限 100）
+  totalEarned:0,           // 本局累计获得（只增不减，花钱不扣）
+  slackMs:0, warnings:0,
+  mode:'busy',             // busy | slack | hiding
+  act:null, actSub:'', actUntil:0, hidingUntil:0, noteLandAt:0,
+  multT:0,
+  caughtStareUntil:0,
+  buffs:{},                // 本节生效的增益
+  nextBuffs:null,          // 课间兑换好、下一节生效的增益
+  eraserUsed:false,
+  runLoot:[],
+  nearMiss:false, won:false,
+  breakDone:false,
+  safeUntil:0,             // 后排事件安全窗
+  /* 成就追踪 */
+  noteDone:0, noteCaught:false, noteInFlight:false,
+  eggDodges:0, lastCaughtAt:-1e18, capTip:false,
+};
+window.__moyu = G;
+
+/* 老师状态机 */
+const T = { state:'write', until:0, patrol:false };
+window.__moyuT = T;
+/* 彩蛋监视者 */
+const E = { director:{ next:0, activeUntil:0, graceUntil:0, startAt:0 }, door:{ next:0, activeUntil:0, graceUntil:0, startAt:0 } };
+window.__moyuE = E;
+/* 供自动化测试读取/发放库数据 */
+window.__moyuLib = {
+  lit: () => [...lootLit],
+  stock: () => ({ ...lootStock }),
+  totalStock: () => totalStock(),
+  titles: () => [...unlockedTitles],
+  worn: () => wornTitle,
+  addLoot(name, n){ lootLit.add(name); lootStock[name] = (lootStock[name] || 0) + (n || 1); saveLoot(); },
+};
+
+const el = {
+  teacher:$('teacher'), badge:$('badge'), board:$('board'), chalk:$('chalk-main'),
+  phone:$('phone'), phoneScr:$('phone-scr'), deskTop:$('desk-top'),
+  playerHead:$('player-head'), deskmate:$('deskmate'), mateBubble:$('mate-bubble'),
+  npcBack:$('npc-back'), noteFly:$('note-fly'), banner:$('banner'), hurt:$('hurt'),
+  director:$('director'), doorEyes:$('doorEyes'),
+  status:$('statusbar'), btn:$('toggleBtn'),
+  capJoy:$('cap-joy'), capClass:$('cap-class'),
+  classbar:$('classbar'), multbar:$('multbar'), multLabel:$('mult-label'),
+};
+
+function banner(text, ms){
+  el.banner.textContent = text; el.banner.classList.add('on');
+  banner.until = G.now + (ms || 1600);
+}
+
+/* ---------- 暴露判定 ---------- */
+function isExposed(){
+  if (G.phase !== 'class') return false;
+  if (G.now < G.safeUntil) return false;               // 后排事件安全窗
+  if (G.mode === 'slack') return true;
+  if (G.mode === 'hiding' && G.now < G.hidingUntil) return true;
+  if (G.noteLandAt > G.now) return true;               // 纸条还在途
+  return false;
+}
+
+/* ---------- 活动 ---------- */
+const travelMs = () => Math.round(ACTS.note.travel * (G.buffs.note ? 0.5 : 1));
+function setActivity(key){
+  G.act = key;
+  const a = ACTS[key];
+  G.actSub = pick(a.sub);
+  G.actUntil = G.now + rand(3000, 5000);
+  if (key === 'note'){
+    G.noteLandAt = G.now + travelMs();
+    G.noteInFlight = true;
+    flyNote();
+  }
+  if (key === 'chat') mateReact(pick(['嘘——','哈哈','真的假的？','快讲快讲']));
+  renderActivity();
+}
+function flyNote(){
+  const scene = $('scene').getBoundingClientRect();
+  const from = $('mydesk').getBoundingClientRect();
+  const to = $('npc-front').getBoundingClientRect();
+  const x1 = from.left - scene.left + from.width * .62, y1 = from.top - scene.top - 6;
+  const x2 = to.left - scene.left + to.width * .5,  y2 = to.top - scene.top + to.height * .55;
+  const n = el.noteFly;
+  n.style.display = 'block';
+  n.dataset.x1 = x1; n.dataset.y1 = y1; n.dataset.x2 = x2; n.dataset.y2 = y2;
+  n.dataset.t0 = G.now;
+}
+function mateReact(text, ms){
+  el.mateBubble.textContent = text;
+  el.mateBubble.classList.add('on');
+  mateBubbleUntil = G.now + (ms || 1300);
+}
+let mateBubbleUntil = 0;
+
+/* ---------- 切换摸鱼/装忙 ---------- */
+function toggle(){
+  if (G.phase !== 'class') return;
+  ac(); sfx.click();
+  if (G.mode === 'hiding') return;   // 收手过程中再点不取消，避免连点自杀
+  if (G.mode === 'slack'){
+    // 装忙：进入收手期
+    const a = ACTS[G.act];
+    let delay = a.delay;
+    if (G.act === 'sleep' && G.buffs.nap) delay = Math.round(a.delay / 2);
+    G.mode = 'hiding';
+    G.hidingUntil = G.now + delay;
+    if (G.noteLandAt > G.hidingUntil) G.hidingUntil = G.noteLandAt;
+    stopActivityVisual();
+  } else {
+    if (G.now < G.caughtStareUntil) return;   // 被盯着，强制装忙
+    G.mode = 'slack';
+    setActivity(pick(ACT_KEYS));
+  }
+  renderActivity();
+}
+el.btn.addEventListener('click', toggle);
+$('scene').addEventListener('click', e => { if (G.phase === 'class') toggle(); });
+
+function stopActivityVisual(){
+  el.phone.className = ''; el.phoneScr.textContent = '手机待机';
+  el.deskTop.classList.remove('snacking');
+  el.playerHead.classList.remove('sleeping');
+  el.deskmate.classList.remove('chatting');
+}
+function renderActivity(){
+  const btnSlack = (G.mode === 'slack');
+  el.btn.textContent = btnSlack ? '装忙学习' : (G.now < G.caughtStareUntil ? '被老师盯着…' : '开始摸鱼');
+  el.btn.classList.toggle('busy-mode', btnSlack);
+  el.btn.disabled = (G.phase !== 'class');
+  if (G.phase !== 'class'){ el.status.textContent = '—'; return; }
+  if (G.now < G.caughtStareUntil){ el.status.textContent = '被老师盯着，老实干活！'; return; }
+  if (G.mode === 'slack'){
+    const a = ACTS[G.act];
+    let extra = '';
+    if (G.act === 'phone'){ el.phone.className = 'on' + (G.actSub==='看小说' ? ' novel' : G.actSub==='打游戏' ? ' game' : ''); el.phoneScr.textContent = G.actSub; }
+    if (G.act === 'novel'){ el.phone.className = ''; el.phoneScr.textContent = '小说藏书下'; }
+    if (G.act === 'snack') el.deskTop.classList.add('snacking');
+    if (G.act === 'sleep') el.playerHead.classList.add('sleeping');
+    if (G.act === 'chat') el.deskmate.classList.add('chatting');
+    if (G.act === 'note' && G.noteLandAt > G.now) extra = '（纸条还在路上，最危险！）';
+    el.status.innerHTML = '正在：' + a.name + ' · ' + G.actSub + ' ｜ 风险<span class="' + a.cls + '">' + a.risk + '</span>' + extra;
+  } else if (G.mode === 'hiding'){
+    el.status.textContent = '收手中……藏好再说！';
+  } else {
+    el.status.textContent = '装忙学习中，盯紧老师动向…';
+  }
+}
+
+/* ---------- 老师逻辑 ---------- */
+function teacherWrite(dur){
+  T.state = 'write'; T.patrol = false;
+  T.until = G.now + dur * (1 - 0.07 * G.classIdx);
+  el.teacher.className = 'writing';
+  el.badge.className = ''; el.badge.textContent = '';
+}
+function scheduleWarn(){
+  // 决定真回头还是假动作
+  const fake = Math.random() < 0.3;
+  const doWarn = () => {
+    T.state = fake ? 'fakewarn' : 'warn';
+    T.until = G.now + (fake ? 500 : (G.buffs.code ? 1300 : 800));   // 暗号增益：真回头预警窗口 +0.5 秒
+    el.badge.className = 'warn'; el.badge.textContent = '!';
+    el.teacher.className = '';
+    sfx.warn();
+  };
+  // 同桌放风：有暗号增益必触发；否则 35% 概率提前 450ms 咳嗽提示（仅真回头）
+  if (!fake && (G.buffs.code || Math.random() < 0.35)){
+    mateReact('咳咳！', 900);
+    T.state = 'prewarn'; T.until = G.now + 450;
+    T.pending = doWarn;
+  } else doWarn();
+}
+function teacherWatch(){
+  const patrol = !G.buffs.safe && G.classIdx >= 1 && Math.random() < 0.25;   // 平安一节：不巡堂
+  T.state = patrol ? 'patrol' : 'watch';
+  T.patrol = patrol;
+  T.seeAt = G.now + 400;   // 转身/走近的 400ms 内还没看清，给收手留出路
+  T.until = G.now + (patrol ? 3000 : rand(1300, 2000));
+  el.teacher.className = 'front' + (patrol ? ' patrol' : '');
+  el.badge.className = ''; el.badge.textContent = '';
+  if (patrol) banner('老师走下讲台巡堂了！', 1300);
+}
+function teacherUpdate(){
+  const n = G.now;
+  if (n < G.caughtStareUntil) return; // 盯人状态由 caught 流程控制
+  switch (T.state){
+    case 'write': if (n >= T.until) scheduleWarn(); break;
+    case 'prewarn': if (n >= T.until && T.pending){ const f = T.pending; T.pending = null; f(); } break;
+    case 'warn': if (n >= T.until) teacherWatch(); break;
+    case 'fakewarn': if (n >= T.until){ teacherWrite(rand(2200, 4200)); } break;
+    case 'watch': case 'patrol':
+      if (n >= T.seeAt && isExposed()) return caught('老师');
+      if (n >= T.until) teacherWrite(rand(2400, 4600));
+      break;
+  }
+}
+
+/* ---------- 彩蛋监视者（第 3 节起） ---------- */
+function eggInit(){
+  const base = G.now + rand(5000, 8000);
+  E.director.next = base; E.door.next = base + rand(3500, 6000);
+  E.director.startAt = 0; E.door.startAt = 0;
+  el.director.classList.remove('on'); el.doorEyes.classList.remove('on');
+}
+function eggUpdateOne(key, elNode, name){
+  const e = E[key], n = G.now;
+  // 事件结束结算：窗口内没被抓过记一次成功躲避（擦肩而过）
+  if (e.startAt && n > e.activeUntil){
+    if (!(G.lastCaughtAt >= e.startAt && G.lastCaughtAt <= e.activeUntil)) G.eggDodges++;
+    e.startAt = 0;
+  }
+  if (G.classIdx < 2 || G.phase !== 'class' || G.buffs.safe) { elNode.classList.remove('on'); return; }
+  if (e.activeUntil > n){
+    if (n > e.graceUntil + 300 && isExposed()) return caught(name);
+    return;
+  }
+  if (e.graceUntil > n) return; // 浮现宽限期
+  if (elNode.classList.contains('on')) elNode.classList.remove('on');
+  if (n >= e.next){
+    elNode.classList.add('on');
+    e.startAt = n;
+    e.graceUntil = n + 500;
+    e.activeUntil = n + 500 + 2000;
+    e.next = n + rand(8000, 13000);
+    banner(name === '主任' ? '教导主任出现在窗外！' : '后门玻璃上有双眼睛——是班主任！', 1400);
+    sfx.warn();
+  }
+}
+function eggUpdate(){
+  eggUpdateOne('director', el.director, '主任');
+  eggUpdateOne('door', el.doorEyes, '班主任');
+}
+
+/* ---------- 后排同学事件 ---------- */
+let backEventAt = 0, backEventUsed = false;
+function backUpdate(){
+  const n = G.now;
+  el.npcBack.classList.toggle('slacking', Math.floor(n / 2600) % 2 === 0);
+  if (!backEventUsed && G.phase === 'class' && n >= backEventAt && backEventAt > 0){
+    backEventUsed = true;
+    el.npcBack.classList.add('caught');
+    G.safeUntil = n + 4000;
+    banner('后排同学被老师抓了！全班都在看他——放心摸 4 秒！', 2200);
+    sfx.pop();
+    setTimeout(() => el.npcBack.classList.remove('caught'), 4200);
+  }
+}
+
+/* ---------- 被抓 ---------- */
+function caught(who){
+  const wasNote = G.act === 'note' || G.noteLandAt > G.now;
+  if (wasNote) G.noteCaught = true;   // 纸条达人资格作废
+  G.lastCaughtAt = G.now;
+  let saved = false;
+  if (G.buffs.eraser && !G.eraserUsed){ G.eraserUsed = true; saved = true; }   // 橡皮擦掩护：不计警告
+  if (!saved) G.warnings++;
+  G.multT = 0;
+  G.mode = 'busy'; G.act = null; G.noteInFlight = false;
+  G.noteLandAt = 0;
+  el.noteFly.style.display = 'none';
+  stopActivityVisual();
+  G.caughtStareUntil = G.now + 3000;
+  T.state = 'stare'; T.until = G.caughtStareUntil;
+  el.teacher.className = 'front';
+  el.badge.className = 'stare'; el.badge.textContent = '盯';
+  el.hurt.classList.add('on');
+  setTimeout(() => el.hurt.classList.remove('on'), 350);
+  sfx.caught();
+  if (!saved && G.warnings >= 3){
+    if (G.classEnd - G.now <= 3000) G.nearMiss = true;
+    return endDay(false);
+  }
+  banner(saved ? '橡皮擦掩护生效！这次被抓不计警告！' : '被' + who + '抓到了！警告 ' + G.warnings + ' / 3', 1800);
+  renderActivity();
+  updateHUD();
+}
+
+/* ---------- 战利品 ---------- */
+function drawLoot(){
+  const unlit = LOOT.filter(x => !lootLit.has(x.name));
+  if (unlit.length) return pick(unlit).name;   // 优先发未拥有的
+  return pick(LOOT).name;                       // 集满后随机重复件
+}
+function grantLoot(name){
+  lootLit.add(name);
+  lootStock[name] = (lootStock[name] || 0) + 1;
+  saveLoot();
+  G.runLoot.push(name);
+  sfx.loot();
+}
+
+/* ---------- 流程 ---------- */
+function startDay(){
+  Object.assign(G, {
+    phase:'class', classIdx:0, joy:0, totalEarned:0, slackMs:0, warnings:0, mode:'busy',
+    act:null, multT:0, runLoot:[], nearMiss:false, won:false,
+    buffs:{}, nextBuffs:null, eraserUsed:false, safeUntil:0,
+    noteDone:0, noteCaught:false, noteInFlight:false,
+    eggDodges:0, lastCaughtAt:-1e18, capTip:false, noteLandAt:0,
+  });
+  $('ov-start').classList.remove('on');
+  $('ov-result').classList.remove('on');
+  startClass();
+}
+function startClass(){
+  G.phase = 'class';
+  G.buffs = G.nextBuffs || {};       // 课间兑换的增益在本节生效
+  G.nextBuffs = null;
+  G.eraserUsed = false;
+  G.classStart = G.now; G.classEnd = G.now + CLASS_MS;
+  G.mode = 'busy'; G.act = null; G.noteLandAt = 0; G.noteInFlight = false;
+  stopActivityVisual();
+  el.chalk.textContent = CHALK[G.classIdx];
+  teacherWrite(rand(1600, 2600));
+  eggInit();
+  backEventUsed = false;
+  backEventAt = Math.random() < 0.55 ? G.now + rand(5000, 14000) : 0;
+  el.teacher.className = 'writing';
+  $('ov-break').classList.remove('on');
+  banner('第 ' + (G.classIdx + 1) + ' 节 · ' + SUBJECTS[G.classIdx] + '，上课！', 1300);
+  renderActivity(); updateHUD();
+}
+function endClass(){
+  sfx.bell();
+  G.buffs = {};   // 本节增益到期
+  const name = drawLoot();
+  grantLoot(name);
+  banner('下课！熬过一节，获得战利品：' + name, 2000);
+  if (G.classIdx >= 4) return endDay(true);
+  // 课间：游戏暂停，进小卖部兑换
+  G.phase = 'break'; G.breakDone = false;
+  renderBreak();
+  setTimeout(() => { if (G.phase === 'break') $('ov-break').classList.add('on'); }, 650);
+  el.btn.disabled = true;
+  el.status.textContent = '下课啦，去小卖部逛逛…';
+}
+
+/* ---------- 课间兑换 ---------- */
+/* 支付方案：A=快乐值全额；B=战利品混合（最少件数抵扣≤价格、余款快乐值补；余款不够则多用 1 件补满、多抵不退） */
+function payPlan(price){
+  const W = Math.floor(G.joy), S = totalStock();
+  const A = W >= price ? { joy: price, items: 0 } : null;
+  let B = null;
+  const k0 = Math.min(S, Math.floor(price / ITEM_VALUE));
+  const R = price - ITEM_VALUE * k0;
+  if (k0 > 0 && R <= W) B = { joy: R, items: k0 };
+  else if (R > W && S >= k0 + 1) B = { joy: 0, items: k0 + 1 };
+  const short = Math.max(0, price - (W + ITEM_VALUE * S));
+  return { A, B, short };
+}
+function renderBreak(){
+  $('break-wallet').innerHTML = '快乐值余额 <b>' + Math.floor(G.joy) + ' / 100</b>｜战利品库存共 <b>' + totalStock() + '</b> 件（1 件抵 15 点）';
+  $('buff-list').innerHTML = BUFFS.map(b => {
+    const p = payPlan(b.price);
+    let btns = '';
+    if (p.A) btns += '<button class="pay-btn" data-buff="' + b.id + '" data-pay="joy">快乐值 ' + b.price + ' 点</button>';
+    if (p.B) btns += '<button class="pay-btn alt" data-buff="' + b.id + '" data-pay="mix">战利品 ' + p.B.items + ' 件' + (p.B.joy ? ' + 快乐值 ' + p.B.joy + ' 点' : '') + '</button>';
+    if (!p.A && !p.B) btns = '<span class="short-note">还差 ' + p.short + ' 点</span>';
+    return '<div class="card buff-card' + ((p.A || p.B) ? '' : ' disabled') + '">' +
+      '<div class="ct">' + b.name + '<span class="price">' + b.price + ' 点</span></div>' +
+      '<div class="cd">' + b.desc + '</div>' +
+      '<div class="pay-row">' + btns + '</div></div>';
+  }).join('');
+}
+$('buff-list').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-buff]');
+  if (!btn) return;
+  buyBuff(btn.dataset.buff, btn.dataset.pay);
+});
+function buyBuff(id, pay){
+  if (G.phase !== 'break' || G.breakDone) return;
+  const b = BUFFS.find(x => x.id === id); if (!b) return;
+  const p = payPlan(b.price);
+  const plan = pay === 'joy' ? p.A : p.B;
+  if (!plan) return;
+  G.joy -= plan.joy;
+  if (plan.items) deductStock(plan.items);
+  if (id === 'snack') G.joy = Math.min(WALLET_CAP, G.joy + 10);   // 小卖部辣条：立即 +10（不超上限）
+  G.nextBuffs = {}; G.nextBuffs[id] = true;
+  G.breakDone = true;
+  sfx.pop();
+  $('ov-break').classList.remove('on');
+  banner('兑换成功：' + b.name + '（下一节生效）', 1400);
+  setTimeout(() => { G.classIdx++; startClass(); }, 700);
+}
+$('btn-skip-break').addEventListener('click', () => {
+  if (G.phase !== 'break' || G.breakDone) return;
+  G.breakDone = true;
+  sfx.click();
+  $('ov-break').classList.remove('on');
+  G.classIdx++; startClass();
+});
+
+/* ---------- 称号结算 ---------- */
+function evalTitles(){
+  const total = Math.floor(G.totalEarned);
+  const newly = [];
+  for (const t of TITLES8){
+    if (unlockedTitles.has(t.id)) continue;
+    let ok = false;
+    if (t.id === 'rookie') ok = true;                                   // 完成任意一局
+    else if (t.min !== undefined) ok = total >= t.min;                   // 段位：按本局累计获得
+    else if (t.id === 'leaf') ok = G.won && G.warnings === 0;           // 零警告通关
+    else if (t.id === 'paper') ok = G.noteDone >= 5 && !G.noteCaught;   // 纸条达人
+    else if (t.id === 'dodge') ok = G.eggDodges >= 3;                   // 擦肩而过
+    else if (t.id === 'nearmiss') ok = !G.won && G.nearMiss;            // 就差三秒
+    if (ok){ unlockedTitles.add(t.id); newly.push(t); }
+  }
+  if (newly.length) store.set('moyuTitles', [...unlockedTitles]);
+  return newly;
+}
+
+function endDay(won){
+  G.phase = 'over'; G.won = won;
+  el.btn.disabled = true;
+  stopActivityVisual();
+  el.director.classList.remove('on'); el.doorEyes.classList.remove('on');
+  const total = Math.floor(G.totalEarned);
+  const wallet = Math.floor(G.joy);
+  if (total > bestJoy){ bestJoy = total; store.set('moyuBest', bestJoy); }
+  const rank = rankTitleFor(total);
+  lastRankName = rank.name;
+  const ri = RANKS.indexOf(rank), bi = RANKS.findIndex(t => t.name === bestTitle);
+  if (ri > bi){ bestTitle = rank.name; store.set('moyuBestTitle', bestTitle); }
+  const newTitles = evalTitles();
+  $('res-title').textContent = won ? '放学啦！成功熬到下课！' : '被叫家长了…';
+  $('nearmiss').style.display = (!won && G.nearMiss) ? 'block' : 'none';
+  $('title-show').innerHTML = '本局称号：' + rank.name +
+    (wornTitle ? '<br><span style="font-size:13.5px;">佩戴中：「' + titleName(wornTitle) + '」</span>' : '');
+  $('new-titles').innerHTML = newTitles.map(t =>
+    '<span class="loot-chip new">新！称号解锁：' + t.name + '</span>').join('');
+  $('res-total').textContent = total;
+  $('res-wallet').textContent = wallet;
+  $('res-slack').textContent = Math.round(G.slackMs / 1000) + ' 秒';
+  $('res-class').textContent = '第 ' + (G.classIdx + 1) + ' 节';
+  $('res-warn').textContent = G.warnings + ' 次';
+  const counts = {};
+  G.runLoot.forEach(n => { counts[n] = (counts[n] || 0) + 1; });
+  const names = Object.keys(counts);
+  $('loot-row').innerHTML = names.length
+    ? names.map(n => '<span class="loot-chip">本局战利品：' + n + (counts[n] > 1 ? ' ×' + counts[n] : '') + '</span>').join('')
+    : '<span class="loot-chip">本局没有战利品</span>';
+  $('challenge').textContent = '我在课堂上摸了 ' + total + ' 点快乐值，称号「' + rank.name + '」，你能熬到下课吗？';
+  refreshStartBest();
+  setTimeout(() => $('ov-result').classList.add('on'), 500);
+  renderActivity();
+}
+
+/* ---------- 两个库（图鉴 / 称号库） ---------- */
+let libFrom = 'start';
+let lastRankName = '';
+function openLib(which, from){
+  libFrom = from;
+  if (which === 'titles'){ renderTitles(); $('ov-titles').classList.add('on'); }
+  else { renderAtlas(); $('ov-atlas').classList.add('on'); }
+}
+function renderAtlas(){
+  $('atlas-info').textContent = '已点亮 ' + lootLit.size + ' / ' + LOOT.length +
+    '｜库存共 ' + totalStock() + ' 件（课间兑换消耗库存，点亮不会消失）｜历史最佳 ' + bestJoy + ' 点';
+  $('atlas-grid').innerHTML = LOOT.map(x => {
+    const has = lootLit.has(x.name);
+    const cnt = lootStock[x.name] || 0;
+    return '<div class="atlas-cell' + (has ? '' : ' locked') + '" data-loot="' + x.name + '">' +
+      '<div class="ic" style="background:' + (has ? x.color : '#6f6355') + '"></div>' +
+      '<div class="nm">' + (has ? x.name : '？？？') + '</div>' +
+      '<div class="sub">' + (has ? '库存 ×' + cnt : '熬过一节课获得') + '</div></div>';
+  }).join('');
+  $('loot-detail').classList.remove('on');
+}
+$('atlas-grid').addEventListener('click', e => {
+  const cell = e.target.closest('[data-loot]');
+  if (!cell) return;
+  const x = LOOT.find(i => i.name === cell.dataset.loot);
+  const has = lootLit.has(x.name);
+  $('loot-detail').innerHTML = has
+    ? '<div class="ld-name">' + x.name + '</div><div class="ld-intro">' + x.intro + '</div>' +
+      '<div class="ld-meta">获得方式：熬过一节课随机获得｜当前库存 ×' + (lootStock[x.name] || 0) + '</div>'
+    : '<div class="ld-name">？？？</div><div class="ld-intro">还没点亮，解锁后才能看到它的小故事。</div>' +
+      '<div class="ld-meta">获得方式：熬过一节课随机获得</div>';
+  $('loot-detail').classList.add('on');
+  sfx.pop();
+});
+function renderTitles(){
+  $('titles-info').textContent = '已解锁 ' + unlockedTitles.size + ' / ' + TITLES8.length + '｜解锁永久保存，可佩戴 1 个';
+  $('titles-list').innerHTML = TITLES8.map(t => {
+    const has = unlockedTitles.has(t.id);
+    const worn = wornTitle === t.id;
+    return '<div class="trow' + (has ? '' : ' locked') + '">' +
+      '<div class="tbadge" style="background:' + (has ? t.color : '#6f6355') + '">' + t.name[0] + '</div>' +
+      '<div class="tmain"><div class="tname">' + t.name +
+        (worn ? ' <span class="worn-tag">佩戴中</span>' : '') +
+        (has ? '' : ' <span class="lock-tag">未解锁</span>') + '</div>' +
+      '<div class="tintro' + (has ? '' : ' dim') + '">' + t.intro + '</div>' +
+      '<div class="tcond">获取条件：' + t.cond + '</div></div>' +
+      (has && !worn ? '<button class="wear-btn" data-wear="' + t.id + '">佩戴</button>' : '') +
+    '</div>';
+  }).join('');
+}
+$('titles-list').addEventListener('click', e => {
+  const b = e.target.closest('button[data-wear]');
+  if (!b) return;
+  wornTitle = b.dataset.wear;
+  store.set('moyuWornTitle', wornTitle);
+  sfx.pop();
+  renderTitles();
+  refreshStartBest();
+  if (G.phase === 'over' && lastRankName){
+    $('title-show').innerHTML = '本局称号：' + lastRankName +
+      '<br><span style="font-size:13.5px;">佩戴中：「' + titleName(wornTitle) + '」</span>';
+  }
+});
+$('btn-titles0').addEventListener('click', () => openLib('titles', 'start'));
+$('btn-atlas0').addEventListener('click', () => openLib('atlas', 'start'));
+$('btn-titles1').addEventListener('click', () => openLib('titles', 'result'));
+$('btn-atlas1').addEventListener('click', () => openLib('atlas', 'result'));
+$('btn-atlas-back').addEventListener('click', () => $('ov-atlas').classList.remove('on'));
+$('btn-titles-back').addEventListener('click', () => $('ov-titles').classList.remove('on'));
+$('btn-start').addEventListener('click', () => { ac(); sfx.click(); startDay(); });
+$('btn-again').addEventListener('click', () => { sfx.click(); startDay(); });
+$('btn-copy').addEventListener('click', () => {
+  const text = $('challenge').textContent;
+  const done = () => { $('btn-copy').textContent = '已复制，去挑战朋友吧！'; setTimeout(() => $('btn-copy').textContent = '复制挑战文案', 1600); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(done);
+  else done();
+});
+function refreshStartBest(){
+  $('btn-titles0').textContent = '称号库（' + unlockedTitles.size + '/8）';
+  $('btn-atlas0').textContent = '战利品图鉴（' + lootLit.size + '/12）';
+  $('btn-titles1').textContent = '称号库（' + unlockedTitles.size + '/8）';
+  $('btn-atlas1').textContent = '战利品图鉴（' + lootLit.size + '/12）';
+  $('start-worn').textContent = wornTitle ? '佩戴称号：「' + titleName(wornTitle) + '」' : '';
+  $('start-best').textContent = bestJoy > 0
+    ? '历史最佳：' + bestJoy + ' 点快乐值' + (bestTitle ? ' · 最高称号「' + bestTitle + '」' : '') + ' · 图鉴 ' + lootLit.size + '/12'
+    : '';
+}
+refreshStartBest();
+
+/* ---------- HUD ---------- */
+function updateHUD(){
+  el.capJoy.textContent = G.joy >= WALLET_CAP - 0.001 ? '快乐值 100/100 满' : '快乐值 ' + Math.floor(G.joy) + '/100';
+  el.capClass.textContent = '第 ' + (G.classIdx + 1) + ' 节 · ' + SUBJECTS[G.classIdx];
+  for (let i = 1; i <= 3; i++) $('d' + i).classList.toggle('hit', G.warnings >= i);
+  const cp = G.phase === 'class' ? Math.min(1, (G.now - G.classStart) / CLASS_MS) : (G.phase === 'break' || G.phase === 'over' ? 1 : 0);
+  el.classbar.style.width = (cp * 100).toFixed(1) + '%';
+  const mult = 1 + Math.min(4, G.multT / 3000);
+  el.multLabel.textContent = '摸鱼倍数 ×' + mult.toFixed(1);
+  el.multbar.style.width = ((mult - 1) / 4 * 100) + '%';
+}
+
+/* ---------- 主循环 ---------- */
+function loop(ts){
+  requestAnimationFrame(loop);
+  if (!G.lastTs) G.lastTs = ts;
+  const dt = Math.min(100, ts - G.lastTs) * SPD;
+  G.lastTs = ts;
+  G.now += dt;
+  const n = G.now;
+
+  if (banner.until && n > banner.until){ el.banner.classList.remove('on'); banner.until = 0; }
+  if (mateBubbleUntil && n > mateBubbleUntil){ el.mateBubble.classList.remove('on'); mateBubbleUntil = 0; }
+
+  if (G.phase === 'class'){
+    // 快乐值与倍数（钱包封顶 100：满了不再涨，累计获得同步停增）
+    if (G.mode === 'slack'){
+      const a = ACTS[G.act];
+      let rate = a.rate;
+      if (G.act === 'snack' && G.buffs.snack) rate *= 2;
+      const mult = 1 + Math.min(4, G.multT / 3000);
+      const gain = rate * mult * dt / 1000;
+      const add = Math.min(gain, Math.max(0, WALLET_CAP - G.joy));
+      G.joy += add; G.totalEarned += add;
+      if (G.joy >= WALLET_CAP && !G.capTip){ G.capTip = true; banner('快乐值满了！课间记得花掉', 1300); }
+      G.slackMs += dt;
+      G.multT += dt * (G.buffs.mult ? 1.5 : 1);
+      if (n >= G.actUntil) setActivity(pick(ACT_KEYS.filter(k => k !== G.act)));
+    }
+    if (G.mode === 'hiding' && n >= G.hidingUntil && G.noteLandAt <= n){
+      G.mode = 'busy'; renderActivity();
+    }
+    // 纸条动画
+    if (G.noteLandAt > n && G.act === 'note'){
+      const p = 1 - (G.noteLandAt - n) / travelMs();
+      const d = el.noteFly.dataset;
+      el.noteFly.style.left = ( (+d.x1) + ((+d.x2) - (+d.x1)) * p ) + 'px';
+      el.noteFly.style.top = ( (+d.y1) + ((+d.y2) - (+d.y1)) * p - Math.sin(p * Math.PI) * 26 ) + 'px';
+    } else if (el.noteFly.style.display !== 'none' && G.act !== 'note'){
+      el.noteFly.style.display = 'none';
+    }
+    if (G.noteLandAt && n >= G.noteLandAt && G.act === 'note'){
+      el.noteFly.style.display = 'none';
+      if (G.noteInFlight){ G.noteInFlight = false; G.noteDone++; }   // 一次传纸条成功完成
+      if (G.mode === 'hiding' && n >= G.hidingUntil){ G.mode = 'busy'; renderActivity(); }
+    }
+    teacherUpdate();
+    if (G.phase === 'class'){ eggUpdate(); backUpdate(); }
+    if (G.phase === 'class' && n >= G.classEnd) endClass();
+    // 被盯状态结束恢复
+    if (T.state === 'stare' && n >= G.caughtStareUntil){
+      teacherWrite(rand(2400, 4000)); renderActivity();
+    }
+    if (Math.floor(n / 200) !== Math.floor((n - dt) / 200)) renderActivity();
+  }
+
+  updateHUD();
+}
+requestAnimationFrame(loop);
+updateHUD();
+</script>
+</body>
+</html>
