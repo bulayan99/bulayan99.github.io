@@ -171,8 +171,8 @@
     position:absolute; left:50%; bottom:2.5%; transform:translateX(-50%);
     width:78%; max-width:340px; z-index:7;
   }
-  #player-head { text-align:center; margin-bottom:-8px; position:relative; z-index:2; }
-  /* 主角背对镜头、面朝讲台：只见后脑勺 + 肩背，坐在课桌近侧 */
+  #player-head { text-align:center; margin-top:-8px; position:relative; z-index:3; }
+  /* 主角背对镜头、面朝讲台：只见后脑勺 + 肩背，坐在课桌近侧（镜头与课桌之间），头与肩从课桌下沿下方探出、与下沿小幅重叠 */
   #player-head .p-head {
     display:inline-block; width:44px; height:44px; border-radius:50%;
     background:#38322e; border:3px solid #2a2522; position:relative; z-index:2;
@@ -201,7 +201,7 @@
   }
   /* 摊开的书 + 凹槽 + 手机 */
   #book {
-    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    position:absolute; left:50%; top:43%; transform:translate(-50%,-50%);
     width:56%; height:82%;
     display:flex; filter:drop-shadow(0 3px 2px rgba(0,0,0,.25));
   }
@@ -250,7 +250,7 @@
   #desk-top.snacking #item-snack { display:block; }
 
   /* 同桌 */
-  #deskmate { position:absolute; right:0.5%; bottom:23%; z-index:6; width:86px; text-align:center; transition:transform .25s ease; }
+  #deskmate { position:absolute; right:0.5%; bottom:calc(23% + 18px); z-index:6; width:86px; text-align:center; transition:transform .25s ease; }
   #deskmate.lean { transform:translateX(-11px) rotate(-5deg); }
   #deskmate .s-head { width:34px; height:34px; }
   #deskmate .s-head:before { content:""; position:absolute; left:8%; top:-9%; width:84%; height:42%; background:#263238; border-radius:50% 50% 0 0; }
@@ -278,9 +278,9 @@
 
   /* 头顶称号名牌 */
   #title-plate {
-    position:absolute; left:50%; bottom:calc(100% + 5px); transform:translateX(-50%);
-    font-size:11px; font-weight:900; letter-spacing:1px; white-space:nowrap;
-    padding:2.5px 10px; border-radius:999px; border:2px solid;
+    position:absolute; left:50%; bottom:calc(100% + 3px); transform:translateX(-50%);
+    font-size:10.5px; font-weight:900; letter-spacing:1px; white-space:nowrap; line-height:1.15;
+    padding:1.5px 8px; border-radius:999px; border:2px solid;
     display:none; z-index:5; box-shadow:0 2px 4px rgba(0,0,0,.25);
   }
   #title-plate.on { display:block; }
@@ -518,7 +518,6 @@
     </div>
 
     <div id="mydesk">
-      <div id="player-head"><span class="p-shoulders"></span><span class="p-head"></span><div id="title-plate"></div></div>
       <div id="desk-top">
         <div class="desk-item" id="item-book"><div class="ib">语文</div></div>
         <div class="desk-item" id="item-note"><div class="in"><div class="line"></div><div class="line"></div><div class="line"></div></div></div>
@@ -531,6 +530,7 @@
           <div id="groove"><div id="phone"><div class="scr" id="phone-scr">手机待机</div></div></div>
         </div>
       </div>
+      <div id="player-head"><span class="p-shoulders"></span><span class="p-head"></span><div id="title-plate"></div></div>
     </div>
 
     <div class="note-ghost" id="note-ghost2"></div>
